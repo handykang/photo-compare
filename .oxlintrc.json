@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["react", "typescript", "oxc", "unicorn", "jsx-a11y"],
+  "categories": { "correctness": "error", "suspicious": "warn" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    "react/exhaustive-deps": "error",
+    "react/react-in-jsx-scope": "off",
+    "jsx-a11y/prefer-tag-over-role": "off",
+    "typescript/no-explicit-any": "error",
+    "unicorn/require-post-message-target-origin": "off"
+  },
+  "overrides": [{ "files": ["e2e/**"], "rules": { "unicorn/consistent-function-scoping": "off" } }],
+  "ignorePatterns": ["dist", "src/components/motion", "src/lib", "featuremap/dist"]
+}
