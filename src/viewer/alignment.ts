@@ -7,15 +7,29 @@ export interface Size {
   readonly height: number
 }
 
+export interface Box extends Size {
+  readonly x: number
+  readonly y: number
+}
+
 export type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number]
 
 export const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0]
 const TRUSTWORTHY_SCORE = 0.3
+const MAX_SPREAD = 1.5
 
 export function editedToOriginal(compared: ComparedPair | null, original: Size & { id: string }, edited: Size & { id: string }): Matrix {
   if (!compared || compared.score < TRUSTWORTHY_SCORE) return containWithin(original, edited)
-  if (compared.a === edited.id) return toFullSize(compared.transform, edited, original)
-  return invert(toFullSize(compared.transform, original, edited))
+  const aligned = compared.a === edited.id ? toFullSize(compared.transform, edited, original) : invert(toFullSize(compared.transform, original, edited))
+  return spreadOf(original, edited, aligned) > MAX_SPREAD ? containWithin(original, edited) : aligned
+}
+
+export function wholeOf({ width, height }: Size): Box {
+  return { x: 0, y: 0, width, height }
+}
+
+export function areaOfBoth(original: Size, edited: Size, editedPlacement: Matrix): Box {
+  return boxAround([...cornersOf(original, IDENTITY), ...cornersOf(edited, editedPlacement)])
 }
 
 export function toFullSize({ a, b, tx, ty }: SimilarityTransform, from: Size, to: Size): Matrix {
@@ -46,6 +60,24 @@ export function invert([a, b, c, d, e, f]: Matrix): Matrix {
 
 export function mapPoint([a, b, c, d, e, f]: Matrix, x: number, y: number): [number, number] {
   return [a * x + c * y + e, b * x + d * y + f]
+}
+
+function spreadOf(original: Size, edited: Size, editedPlacement: Matrix): number {
+  const both = areaOfBoth(original, edited, editedPlacement)
+  const placed = boxAround(cornersOf(edited, editedPlacement))
+  return Math.max(both.width / Math.max(original.width, placed.width), both.height / Math.max(original.height, placed.height))
+}
+
+function cornersOf({ width, height }: Size, placement: Matrix): [number, number][] {
+  return [mapPoint(placement, 0, 0), mapPoint(placement, width, 0), mapPoint(placement, 0, height), mapPoint(placement, width, height)]
+}
+
+function boxAround(points: readonly [number, number][]): Box {
+  const xs = points.map(([x]) => x)
+  const ys = points.map(([, y]) => y)
+  const x = Math.min(...xs)
+  const y = Math.min(...ys)
+  return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y }
 }
 
 function containWithin(original: Size, edited: Size): Matrix {

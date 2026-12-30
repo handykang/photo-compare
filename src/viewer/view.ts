@@ -1,4 +1,4 @@
-import type { Matrix, Size } from './alignment.ts'
+import type { Box, Matrix, Size } from './alignment.ts'
 
 export interface Point {
   readonly x: number
@@ -12,18 +12,18 @@ export interface View {
 
 export interface Frame {
   readonly pane: Size
-  readonly photo: Size
+  readonly area: Box
   readonly pixelRatio: number
 }
 
 const MAX_PIXEL_ZOOM = 8
 
-export function fittedView(photo: Size): View {
-  return { scale: 'fit', center: { x: photo.width / 2, y: photo.height / 2 } }
+export function fittedView({ x, y, width, height }: Box): View {
+  return { scale: 'fit', center: { x: x + width / 2, y: y + height / 2 } }
 }
 
-export function fitScale({ pane, photo }: Frame): number {
-  return Math.min(pane.width / photo.width, pane.height / photo.height)
+export function fitScale({ pane, area }: Frame): number {
+  return Math.min(pane.width / area.width, pane.height / area.height)
 }
 
 export function scaleOf(view: View, frame: Frame): number {
@@ -31,7 +31,7 @@ export function scaleOf(view: View, frame: Frame): number {
 }
 
 export function shownView(view: View, frame: Frame): View {
-  return scaleOf(view, frame) <= fitScale(frame) ? fittedView(frame.photo) : view
+  return scaleOf(view, frame) <= fitScale(frame) ? fittedView(frame.area) : view
 }
 
 export function zoomPercent(view: View, frame: Frame): number {
@@ -45,24 +45,24 @@ export function zoomAt(view: View, frame: Frame, factor: number, anchor: Point):
 export function zoomTo(view: View, frame: Frame, target: number, anchor: Point): View {
   const smallest = fitScale(frame)
   const largest = Math.max(smallest, MAX_PIXEL_ZOOM / frame.pixelRatio)
-  if (target <= smallest * 1.001) return fittedView(frame.photo)
+  if (target <= smallest * 1.001) return fittedView(frame.area)
   const from = scaleOf(view, frame)
   const scale = Math.min(largest, target)
   const offsetX = anchor.x - frame.pane.width / 2
   const offsetY = anchor.y - frame.pane.height / 2
-  return keepOnPhoto({
+  return keepWithin({
     scale,
     center: {
       x: view.center.x + offsetX / from - offsetX / scale,
       y: view.center.y + offsetY / from - offsetY / scale,
     },
-  }, frame.photo)
+  }, frame.area)
 }
 
 export function panBy(view: View, frame: Frame, dx: number, dy: number): View {
   if (view.scale === 'fit') return view
   const scale = scaleOf(view, frame)
-  return keepOnPhoto({ scale: view.scale, center: { x: view.center.x - dx / scale, y: view.center.y - dy / scale } }, frame.photo)
+  return keepWithin({ scale: view.scale, center: { x: view.center.x - dx / scale, y: view.center.y - dy / scale } }, frame.area)
 }
 
 export function viewMatrix(view: View, frame: Frame): Matrix {
@@ -70,9 +70,9 @@ export function viewMatrix(view: View, frame: Frame): Matrix {
   return [scale, 0, 0, scale, frame.pane.width / 2 - view.center.x * scale, frame.pane.height / 2 - view.center.y * scale]
 }
 
-function keepOnPhoto(view: View, photo: Size): View {
+function keepWithin(view: View, { x, y, width, height }: Box): View {
   return {
     ...view,
-    center: { x: Math.max(0, Math.min(photo.width, view.center.x)), y: Math.max(0, Math.min(photo.height, view.center.y)) },
+    center: { x: Math.max(x, Math.min(x + width, view.center.x)), y: Math.max(y, Math.min(y + height, view.center.y)) },
   }
 }

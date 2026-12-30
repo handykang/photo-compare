@@ -48,7 +48,7 @@ export function PhotoStage({ original, edited, layout, comparePair, onZoom, onCo
 
   useLayoutEffect(() => {
     if (!controller) return
-    controller.showPair(original)
+    controller.showPair(original, edited)
     let isCurrent = true
     const place = (compared: ComparedPair | null) => {
       if (isCurrent) controller.placeEdited(editedToOriginal(compared, original, edited))
