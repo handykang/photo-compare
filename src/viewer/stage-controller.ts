@@ -40,7 +40,7 @@ export class StageController {
   readonly #resizes: ResizeObserver
   readonly #fingers = new Map<number, Point>()
   #photo: Size = { width: 1, height: 1 }
-  #editedPlacement: Matrix = [1, 0, 0, 1, 0, 0]
+  #editedPlacement: Matrix | null = null
   #view: View = fittedView(this.#photo)
   #layout: StageLayout = 'side'
   #split = 0.5
@@ -57,9 +57,9 @@ export class StageController {
     this.#measure()
   }
 
-  showPair(photo: Size, editedPlacement: Matrix) {
+  showPair(photo: Size) {
     this.#photo = photo
-    this.#editedPlacement = editedPlacement
+    this.#editedPlacement = null
     this.#view = fittedView(photo)
     this.#draw()
   }
@@ -287,7 +287,8 @@ export class StageController {
     originalPane.style.clipPath = isSplit ? `inset(0 ${width - barX}px 0 0)` : 'none'
     editedPane.style.clipPath = isSplit ? `inset(0 0 0 ${barX}px)` : 'none'
     originalImage.style.transform = toCss(placement)
-    editedImage.style.transform = toCss(multiply(placement, this.#editedPlacement))
+    editedImage.style.visibility = this.#editedPlacement ? 'visible' : 'hidden'
+    if (this.#editedPlacement) editedImage.style.transform = toCss(multiply(placement, this.#editedPlacement))
     const reachableX = Math.max(BAR_REACH, Math.min(width - BAR_REACH, barX))
     bar.style.translate = `${reachableX}px 0`
     bar.style.setProperty('--line-shift', `${barX - reachableX}px`)

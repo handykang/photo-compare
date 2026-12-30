@@ -46,17 +46,14 @@ export function PhotoStage({ original, edited, layout, comparePair, onZoom, onCo
 
   useLayoutEffect(() => controller?.setLayout(layout), [controller, layout])
 
-  useLayoutEffect(() => controller?.showPair(original, editedToOriginal(null, original, edited)), [controller, original, edited])
-
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!controller) return
+    controller.showPair(original)
     let isCurrent = true
-    comparePair({ a: original.id, b: edited.id }).then(
-      (compared) => {
-        if (isCurrent) controller.placeEdited(editedToOriginal(compared, original, edited))
-      },
-      () => {},
-    )
+    const place = (compared: ComparedPair | null) => {
+      if (isCurrent) controller.placeEdited(editedToOriginal(compared, original, edited))
+    }
+    comparePair({ a: original.id, b: edited.id }).then(place, () => place(null))
     return () => {
       isCurrent = false
     }
@@ -65,11 +62,11 @@ export function PhotoStage({ original, edited, layout, comparePair, onZoom, onCo
   return (
     <div ref={stage} className="stage relative min-h-0 flex-1 overflow-hidden bg-stage" data-testid="stage">
       <div ref={originalPane} className="absolute inset-0 overflow-hidden" data-testid="original-pane">
-        <PhotoPlane key={original.id} ref={originalImage} photo={original} name="원본" />
+        <PhotoPlane ref={originalImage} photo={original} name="원본" />
         <PhotoCaption>원본</PhotoCaption>
       </div>
       <div ref={editedPane} className="absolute inset-0 overflow-hidden" data-testid="edited-pane">
-        <PhotoPlane key={edited.id} ref={editedImage} photo={edited} name="수정본" />
+        <PhotoPlane ref={editedImage} photo={edited} name="수정본" />
         <span className={layout === 'split' ? '[&>span]:right-2 [&>span]:left-auto' : undefined}>
           <PhotoCaption>수정본</PhotoCaption>
         </span>
@@ -112,7 +109,7 @@ function PhotoPlane({ photo, name, ref }: PhotoPlaneProps) {
   }, [photo.file])
   return (
     <div ref={ref} className="photo-plane" style={{ width: photo.width, height: photo.height, backgroundImage: `url(${photo.thumbnailUrl})` }}>
-      <img ref={image} alt={`${name} ${photo.file.name}`} draggable={false} decoding="async" />
+      <img key={photo.id} ref={image} alt={`${name} ${photo.file.name}`} draggable={false} decoding="async" />
     </div>
   )
 }
