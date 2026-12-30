@@ -1,0 +1,356 @@
+{
+  "id": "review",
+  "title": "사진 검수",
+  "subtitle": "넣고, 짝을 확인하고, 비교하고, 보내기",
+  "cards": [
+    {
+      "id": "intake",
+      "title": "넣기",
+      "subtitle": "폴더나 사진 고르기",
+      "position": {
+        "col": 0,
+        "row": 0
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "앱을 처음 열었을 때",
+        "what": "폴더나 사진을 끌어 놓거나 고릅니다. 사진이 없으면 데모를 눌러 봅니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/intake-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:f82ed7d1b9dc2b85b800a9e5525eeefbd5fd75c4604329532018c17f0ce6d6bb"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/intake-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:bd4469e2e3607f94802d15469ee5a8050929fadbff5b833e7e2003da5a83db7e"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/ui/start-screen.tsx",
+          "src/ui/file-buttons.tsx",
+          "src/ui/drop-area.tsx",
+          "src/photos/collect-files.ts"
+        ],
+        "testRefs": [
+          "e2e/intake.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "result",
+      "title": "결과",
+      "subtitle": "짝지은 사진 모두",
+      "position": {
+        "col": 1,
+        "row": 0
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "사진 분석이 끝났을 때",
+        "what": "짝마다 원본과 수정본을 보고, 바꾸거나 풀거나 눌러서 비교합니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/result-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:8e8f6d76ff7b22f99ede9ed16aef89c85c761e51bd3b48bf0fe84efa5bbb0ef5"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/result-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:0997a0b3bfaaa05f83d4ce4e98f5f854e3d0dd0328f987e31252d380e51bdd59"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/app/app.tsx",
+          "src/ui/pair-card.tsx",
+          "src/review/board.ts",
+          "src/matching/pairing.ts"
+        ],
+        "testRefs": [
+          "e2e/review.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "check",
+      "title": "확인 필요",
+      "subtitle": "애매한 짝과 짝 없는 사진",
+      "position": {
+        "col": 1,
+        "row": 1
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "「짝 확인」 탭을 눌렀을 때",
+        "what": "짝이 맞는지 확인하거나, 두 장을 골라 직접 잇습니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/check-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:c563a6864c7421a9cd41ca35f8a98b45aeeaea1b8bae5ca1749474d3287a747b"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/check-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:f0746fc2821c1c0afacbcb7d9301cc959814ad123201fce38aca562622dee712"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/ui/check-panel.tsx",
+          "src/review/board.ts"
+        ],
+        "testRefs": [
+          "e2e/review.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "side",
+      "title": "나란히 보기",
+      "subtitle": "두 사진을 같은 자리에서",
+      "position": {
+        "col": 2,
+        "row": 0
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "짝을 눌렀을 때",
+        "what": "두 사진을 함께 확대하고 옮기며 비교하고, 통과나 재수정을 고릅니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/side-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:8037f3f7e7cd5825860ece46662627c00893a2b0adf6f1a69c3fa6c906d6d132"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/side-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:407337e9f40330dd5cccfe6f8c2f9b5b11f8de674c1491aeaedbe1cbcab1a7f8"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/viewer/compare-view.tsx",
+          "src/viewer/photo-stage.tsx",
+          "src/viewer/stage-controller.ts",
+          "src/viewer/view.ts"
+        ],
+        "testRefs": [
+          "e2e/compare.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "split",
+      "title": "분할 보기",
+      "subtitle": "가운데 바를 끌어 비교",
+      "position": {
+        "col": 2,
+        "row": 1
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "비교 화면에서 「분할 보기」나 V 키를 눌렀을 때",
+        "what": "바를 좌우로 끌어 왼쪽은 원본, 오른쪽은 수정본으로 봅니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/split-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:5922cb2cd4ccb0fda9b755a9a984d5033d3b25fef25b2787ab74cd908e568766"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/split-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:477b132e0c7535e25b5b46a2884e515dc13cb26ba6809ba6ce21653bba909a31"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/viewer/stage-controller.ts",
+          "src/viewer/photo-stage.tsx"
+        ],
+        "testRefs": [
+          "e2e/compare.test.mjs"
+        ]
+      }
+    },
+    {
+      "id": "redo",
+      "title": "재수정 목록",
+      "subtitle": "스튜디오에 보낼 글",
+      "position": {
+        "col": 3,
+        "row": 0
+      },
+      "conditions": {
+        "who": [
+          "reviewer"
+        ],
+        "when": "「재수정」 탭을 눌렀을 때",
+        "what": "메모를 고치고 「목록 복사」로 파일 이름과 메모를 한 번에 복사합니다."
+      },
+      "views": {
+        "web": {
+          "path": "/",
+          "image": "shots/redo-web.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:b6b02f22c9d3d2072d317c5609cbc34ba8c35c4504ab9a29e28169c3e2fa7aec"
+          }
+        },
+        "phone": {
+          "path": "/",
+          "image": "shots/redo-phone.webp",
+          "checkedAt": "2026-12-30",
+          "shot": {
+            "source": "capture",
+            "capturedAt": "2026-12-30",
+            "verification": "unchecked",
+            "masked": false,
+            "fingerprint": "sha256:928a10dcabb9ecc512667da7c39daca6e2354cf114fa52326e1c0ff019555228"
+          }
+        }
+      },
+      "agent": {
+        "codeRefs": [
+          "src/ui/redo-panel.tsx",
+          "src/review/redo-request.ts"
+        ],
+        "testRefs": [
+          "e2e/review.test.mjs"
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "intake",
+      "to": "result",
+      "label": "사진 넣기"
+    },
+    {
+      "from": "result",
+      "to": "check",
+      "label": "짝 확인"
+    },
+    {
+      "from": "check",
+      "to": "result",
+      "label": "짝이 맞음"
+    },
+    {
+      "from": "result",
+      "to": "side",
+      "label": "짝 누르기"
+    },
+    {
+      "from": "side",
+      "to": "split",
+      "label": "분할 보기"
+    },
+    {
+      "from": "split",
+      "to": "side",
+      "label": "나란히 보기"
+    },
+    {
+      "from": "side",
+      "to": "redo",
+      "label": "재수정 필요"
+    }
+  ]
+}

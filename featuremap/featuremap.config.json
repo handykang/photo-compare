@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "1.0",
+  "meta": {
+    "name": "사진 비교",
+    "lang": "ko",
+    "frame": "desktop",
+    "currentVersion": "0.1.0",
+    "columns": [
+      { "key": "web", "label": "컴퓨터", "kind": "web" },
+      { "key": "phone", "label": "휴대폰", "kind": "web", "frame": "phone" }
+    ],
+    "audiences": { "reviewer": { "label": "사진을 검수하는 분", "tone": "sky" } }
+  },
+  "versions": [{ "version": "0.1.0", "title": "첫 버전" }]
+}
