@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addFiles, counts, openPair, PHONE, photosLoaded, startApp } from './support/app.mjs'
+import { addFiles, counts, openPair, photosLoaded, startApp } from './support/app.mjs'
+import { assertPercentIsReal, editedShown, isEditedShown, isInside, isWhole, measure, openLinkedStrangers, SCREENS, settle, watchFrames } from './support/stage.mjs'
 
 const app = startApp()
+const LINKED = [['장면-00.jpg', '장면-21.jpg'], ['장면-01.jpg', '장면-20.jpg']]
 const PORTRAIT = { width: 3869, height: 5800 }
 const LANDSCAPE = { width: 2900, height: 1934 }
 const ALBUM = [
@@ -12,12 +14,6 @@ const ALBUM = [
   { name: '4-작게', seed: 14, width: 1934, height: 2900, change: { outputScale: 0.5, brightness: 1.05 } },
   { name: '5-자름', seed: 11, ...LANDSCAPE, change: { crop: { x: 0.1, y: 0.05, size: 0.8 } } },
 ]
-const SCREENS = [
-  ['1440 dpr1', { viewport: { width: 1440, height: 900 } }],
-  ['2560 dpr2', { viewport: { width: 2560, height: 1324 }, deviceScaleFactor: 2 }],
-  ['390 dpr2', { viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true }],
-]
-
 let album
 const drawAlbum = () => (album ??= app.draw(({ createAlbum }, pairs) => createAlbum(pairs), ALBUM))
 
@@ -27,32 +23,6 @@ async function openAlbum(options) {
   assert.deepEqual(await counts(opened.page), [ALBUM.length, 0, 0])
   await openPair(opened.page, '1-세로-보정.jpg')
   return opened
-}
-
-const settle = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
-
-async function measure(page) {
-  await photosLoaded(page)
-  await settle(page)
-  return page.evaluate(() => {
-    const read = (name) => {
-      const pane = document.querySelector(`[data-testid=${name}-pane]`)
-      const image = pane.querySelector('img')
-      const box = ({ x, y, width, height }) => ({ x, y, width, height })
-      return { isVisible: image.checkVisibility({ visibilityProperty: true }), file: image.alt, natural: image.naturalWidth, image: box(image.getBoundingClientRect()), pane: box(pane.getBoundingClientRect()) }
-    }
-    return { original: read('original'), edited: read('edited'), percent: Number.parseInt(document.querySelector('[data-testid=zoom]').textContent), pixelRatio: window.devicePixelRatio }
-  })
-}
-
-const isWhole = ({ image, pane, isVisible }) => isVisible && isInside(image, pane)
-
-const isInside = (inner, outer) =>
-  inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.width <= outer.x + outer.width + 1 && inner.y + inner.height <= outer.y + outer.height + 1
-
-function assertPercentIsReal({ original, percent, pixelRatio }, label) {
-  const actual = (original.image.width / original.natural) * pixelRatio * 100
-  assert.ok(Math.abs(actual - percent) <= 0.51, `${label}: 표시 ${percent}%, 실제 ${actual.toFixed(2)}%`)
 }
 
 function assertWhole(measured, index, label) {
@@ -156,38 +126,6 @@ test('비교 중에 원본과 수정본을 바꿔도 전체가 보이고 배율�
   await finish()
 })
 
-async function watchFrames(page) {
-  await page.evaluate(() => {
-    window.shownFrames = []
-    const box = (element) => {
-      const { x, y, width, height } = element.getBoundingClientRect()
-      return { x, y, width, height }
-    }
-    const read = (name) => {
-      const pane = document.querySelector(`[data-testid=${name}-pane]`)
-      const images = [...pane.querySelectorAll('img')]
-      const plane = images[0].parentElement
-      return {
-        files: images.map(({ alt }) => alt),
-        source: images[0].getAttribute('src'),
-        thumbnail: plane.style.backgroundImage,
-        isVisible: plane.checkVisibility({ visibilityProperty: true }),
-        image: box(images[0]),
-        pane: box(pane),
-      }
-    }
-    const look = () => {
-      window.shownFrames.push({ original: read('original'), edited: read('edited') })
-      window.lookRequest = requestAnimationFrame(look)
-    }
-    look()
-  })
-  return () => page.evaluate(() => {
-    cancelAnimationFrame(window.lookRequest)
-    return window.shownFrames
-  })
-}
-
 function assertSteadyFrames(frames, names) {
   assert.ok(frames.every(({ original, edited }) => original.isVisible && edited.isVisible), '사진이 가려진 프레임')
   const looks = new Map()
@@ -224,43 +162,9 @@ for (const layout of ['나란히', '분할']) {
   })
 }
 
-const STRANGERS = Array.from({ length: 22 }, (_, i) => ({ name: `장면-${String(i).padStart(2, '0')}`, seed: 100 + i * 7, width: 600, height: i % 2 ? 900 : 400, change: {} }))
-
-async function openLinkedStrangers() {
-  const opened = await app.open()
-  const { page } = opened
-  await page.evaluate(() => {
-    const post = Worker.prototype.postMessage
-    window.held = []
-    Worker.prototype.postMessage = function (message, ...rest) {
-      const isCompare = message.name === 'compare'
-      if (isCompare && window.isHolding) window.held.push({ answer: () => post.call(this, message, ...rest), fail: () => this.dispatchEvent(new ErrorEvent('error', { message: '멈춤' })) })
-      else post.call(this, message, ...rest)
-    }
-  })
-  const drawn = await app.draw(({ createAlbum }, pairs) => createAlbum(pairs), STRANGERS)
-  await addFiles(page, drawn.filter(({ name }) => !name.includes('보정')))
-  await page.getByRole('tab', { name: /짝 확인/ }).click()
-  for (const pair of [['장면-00.jpg', '장면-21.jpg'], ['장면-01.jpg', '장면-20.jpg']]) {
-    for (const name of pair) await page.getByRole('button', { name: `짝 없음 ${name}` }).click()
-    await page.getByRole('button', { name: '잇기' }).click()
-  }
-  await page.evaluate(() => {
-    window.isHolding = true
-  })
-  await page.getByRole('tab', { name: /전체/ }).click()
-  await openPair(page, '장면-21.jpg')
-  await page.waitForFunction(() => window.held.length === 1)
-  return opened
-}
-
-const isEditedShown = (page) => page.getByTestId('edited-pane').locator('.photo-plane').evaluate((plane) => plane.checkVisibility({ visibilityProperty: true }))
-
-const editedShown = (page) => page.waitForFunction(() => document.querySelector('[data-testid=edited-pane] .photo-plane').style.visibility === 'visible')
-
 for (const [ending, reply] of [['비교가 끝나면', 'answer'], ['비교가 실패해도', 'fail']]) {
   test(`직접 이은 쌍의 수정본은 자리가 정해질 때까지 가려지고, ${ending} 칸 안에 보인다`, async () => {
-    const { page, finish } = await openLinkedStrangers()
+    const { page, finish } = await openLinkedStrangers(app, LINKED)
     const wasShown = await isEditedShown(page)
 
     await page.evaluate((name) => window.held[0][name](), reply)
@@ -274,7 +178,7 @@ for (const [ending, reply] of [['비교가 끝나면', 'answer'], ['비교가 �
 }
 
 test('넘긴 뒤 늦게 끝난 앞 쌍의 비교는 지금 쌍의 자리를 바꾸지 않는다', async () => {
-  const { page, finish } = await openLinkedStrangers()
+  const { page, finish } = await openLinkedStrangers(app, LINKED)
   await page.keyboard.press('ArrowRight')
   await page.evaluate(() => window.held[1]?.answer())
   await editedShown(page)
