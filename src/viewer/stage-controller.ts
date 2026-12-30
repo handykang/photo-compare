@@ -1,4 +1,4 @@
-import { multiply, type Matrix, type Size } from './alignment.ts'
+import { areaOfBoth, multiply, wholeOf, type Box, type Matrix, type Size } from './alignment.ts'
 import { fittedView, panBy, shownView, viewMatrix, zoomAt, zoomPercent, zoomTo, type Frame, type Point, type View } from './view.ts'
 
 export type StageLayout = 'side' | 'split'
@@ -19,6 +19,7 @@ const PINCH_STEAL_DISTANCE = 6
 const WHEEL_SPEED = 0.0016
 const PINCH_WHEEL_SPEED = 0.01
 const WHEEL_LINE = 16
+const GLIDE_MILLISECONDS = 220
 
 interface ClientPoint {
   readonly clientX: number
@@ -33,15 +34,26 @@ interface BarGrip {
   readonly startSplit: number
 }
 
+interface Glide {
+  readonly from: Box
+  readonly to: Box
+  readonly startedAt: number
+}
+
 export class StageController {
   readonly #elements: StageElements
   readonly #onZoom: (percent: number) => void
   readonly #listeners = new AbortController()
   readonly #resizes: ResizeObserver
   readonly #fingers = new Map<number, Point>()
-  #photo: Size = { width: 1, height: 1 }
-  #editedPlacement: Matrix = [1, 0, 0, 1, 0, 0]
-  #view: View = fittedView(this.#photo)
+  #original: Size = { width: 1, height: 1 }
+  #edited: Size = { width: 1, height: 1 }
+  #editedPlacement: Matrix | null = null
+  #area: Box = wholeOf(this.#original)
+  #glide: Glide | null = null
+  #glideRequest = 0
+  #isPairOnScreen = false
+  #view: View = fittedView(this.#area)
   #layout: StageLayout = 'side'
   #split = 0.5
   #grip: BarGrip | null = null
@@ -57,15 +69,27 @@ export class StageController {
     this.#measure()
   }
 
-  showPair(photo: Size, editedPlacement: Matrix) {
-    this.#photo = photo
-    this.#editedPlacement = editedPlacement
-    this.#view = fittedView(photo)
+  showPair(original: Size, edited: Size) {
+    this.#original = original
+    this.#edited = edited
+    this.#editedPlacement = null
+    this.#area = wholeOf(original)
+    this.#view = fittedView(this.#area)
+    this.#glide = null
+    this.#isPairOnScreen = false
+    cancelAnimationFrame(this.#glideRequest)
+    this.#glideRequest = requestAnimationFrame(() => {
+      this.#isPairOnScreen = true
+    })
     this.#draw()
   }
 
   placeEdited(editedPlacement: Matrix) {
     this.#editedPlacement = editedPlacement
+    const area = areaOfBoth(this.#original, this.#edited, editedPlacement)
+    const isMoving = this.#view.scale === 'fit' && !isSameBox(this.#area, area)
+    if (isMoving && this.#isPairOnScreen && !prefersStillness()) this.#glideTo(area)
+    else this.#area = area
     this.#draw()
   }
 
@@ -79,7 +103,7 @@ export class StageController {
   }
 
   fit() {
-    this.#show(fittedView(this.#photo))
+    this.#show(fittedView(this.#area))
   }
 
   showActualPixels() {
@@ -94,6 +118,7 @@ export class StageController {
     this.#listeners.abort()
     this.#resizes.disconnect()
     cancelAnimationFrame(this.#frameRequest)
+    cancelAnimationFrame(this.#glideRequest)
   }
 
   #listen() {
@@ -237,6 +262,20 @@ export class StageController {
     })
   }
 
+  #glideTo(to: Box) {
+    this.#glide = { from: this.#area, to, startedAt: performance.now() }
+    this.#glideRequest = requestAnimationFrame((now) => this.#advanceGlide(now))
+  }
+
+  #advanceGlide(now: number) {
+    const { from, to, startedAt } = this.#glide!
+    const share = Math.max(0, Math.min(1, (now - startedAt) / GLIDE_MILLISECONDS))
+    this.#area = share === 1 ? to : boxBetween(from, to, 1 - (1 - share) ** 3)
+    if (share === 1) this.#glide = null
+    else this.#glideRequest = requestAnimationFrame((next) => this.#advanceGlide(next))
+    this.#draw()
+  }
+
   #measure() {
     const { clientWidth, clientHeight } = this.#elements.stage
     this.#size = { width: Math.max(1, clientWidth), height: Math.max(1, clientHeight) }
@@ -254,7 +293,7 @@ export class StageController {
   }
 
   #frame(): Frame {
-    return { pane: this.#paneSize(), photo: this.#photo, pixelRatio: window.devicePixelRatio }
+    return { pane: this.#paneSize(), area: this.#area, pixelRatio: window.devicePixelRatio }
   }
 
   #shownView(): View {
@@ -287,13 +326,27 @@ export class StageController {
     originalPane.style.clipPath = isSplit ? `inset(0 ${width - barX}px 0 0)` : 'none'
     editedPane.style.clipPath = isSplit ? `inset(0 0 0 ${barX}px)` : 'none'
     originalImage.style.transform = toCss(placement)
-    editedImage.style.transform = toCss(multiply(placement, this.#editedPlacement))
+    editedImage.style.visibility = this.#editedPlacement && !this.#glide ? 'visible' : 'hidden'
+    if (this.#editedPlacement) editedImage.style.transform = toCss(multiply(placement, this.#editedPlacement))
     const reachableX = Math.max(BAR_REACH, Math.min(width - BAR_REACH, barX))
     bar.style.translate = `${reachableX}px 0`
     bar.style.setProperty('--line-shift', `${barX - reachableX}px`)
     bar.setAttribute('aria-valuenow', String(Math.round(this.#split * 100)))
     this.#onZoom(zoomPercent(this.#shownView(), frame))
   }
+}
+
+function isSameBox(a: Box, b: Box): boolean {
+  return a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
+}
+
+function boxBetween(from: Box, to: Box, share: number): Box {
+  const between = (a: number, b: number) => a + (b - a) * share
+  return { x: between(from.x, to.x), y: between(from.y, to.y), width: between(from.width, to.width), height: between(from.height, to.height) }
+}
+
+function prefersStillness(): boolean {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
 function toCss(matrix: Matrix): string {

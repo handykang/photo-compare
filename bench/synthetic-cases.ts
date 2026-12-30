@@ -56,6 +56,26 @@ export async function createPair(change: Retouch, size = { width: WIDTH, height:
   ]
 }
 
+export interface AlbumPair {
+  readonly name: string
+  readonly seed: number
+  readonly width: number
+  readonly height: number
+  readonly change: Retouch
+}
+
+export async function createAlbum(pairs: readonly AlbumPair[]): Promise<SyntheticPhoto[]> {
+  const drawn = await Promise.all(pairs.map(async ({ name, seed, width, height, change }) => {
+    const original = new OffscreenCanvas(width, height)
+    drawPortrait(original.getContext('2d')!, width, height, { seed, pose: REST_POSE })
+    return [
+      { name: `${name}.jpg`, blob: await encode(original) },
+      { name: `${name}-보정.jpg`, blob: await encode(retouch(original, change)) },
+    ]
+  }))
+  return drawn.flat()
+}
+
 export async function createTurnedPair(): Promise<SyntheticPhoto[]> {
   const original = new OffscreenCanvas(WIDTH, HEIGHT)
   drawPortrait(original.getContext('2d')!, WIDTH, HEIGHT, { seed: 3, pose: REST_POSE })
