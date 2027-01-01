@@ -23,7 +23,7 @@ export function staticFirstScreen(): Plugin {
         [/<link rel="stylesheet"[^>]*>/, `<style>${style}</style>`],
         [/<script[^>]*data-first-screen[^>]*><\/script>/, `<script>${script}</script>`],
         [/<div id="root"><\/div>/, `<div id="root">${markup}</div>`],
-        [/<\/head>/, `${preloadLinks(bundle, String(page.source))}</head>`],
+        [/<\/head>/, `<template id="after-start">${preloadLinks(bundle, String(page.source))}</template>\n</head>`],
         [/<head>/, `<head>\n    <meta http-equiv="Content-Security-Policy" content="${contentSecurityPolicy(script, style)}">`],
       ])
       delete bundle[stylesheet.fileName]
@@ -34,7 +34,7 @@ export function staticFirstScreen(): Plugin {
 function preloadLinks(bundle: Rollup.OutputBundle, html: string): string {
   return Object.values(bundle)
     .filter((file) => file.type === 'chunk' && !html.includes(file.fileName))
-    .map(({ fileName }) => `<link rel="modulepreload" crossorigin fetchpriority="low" href="./${fileName}">\n`)
+    .map(({ fileName }) => `<link rel="modulepreload" crossorigin href="./${fileName}">`)
     .join('')
 }
 

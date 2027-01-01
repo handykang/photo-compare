@@ -12,3 +12,6 @@ const app = (
 
 if (root.hasChildNodes()) hydrateRoot(root, app)
 else createRoot(root).render(app)
+
+const afterStart = document.querySelector<HTMLTemplateElement>('#after-start')
+if (afterStart) document.head.append(afterStart.content)
