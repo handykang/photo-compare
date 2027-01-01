@@ -2,6 +2,7 @@
 
 기준은 `main`의 `75c9ebe`이고, 기준 빌드는 배포본(`gh-pages`)과 파일 해시가 같습니다.
 
+- [report.md](report.md): 결과 보고서
 - [features.md](features.md): 기능 목록과 확인 방법
 - `data/`: 측정 원본(회차마다의 값)
 
