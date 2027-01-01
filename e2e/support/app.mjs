@@ -68,8 +68,18 @@ export async function openPair(page, name) {
 
 export async function photosLoaded(page) {
   await page.waitForFunction(() => {
-    const images = [...document.querySelectorAll('[role=dialog] .photo-plane > img')]
-    return images.length === 2 && images.every((image) => image.complete && image.naturalWidth > 0)
+    const planes = [...document.querySelectorAll('[role=dialog] .photo-plane')]
+    return planes.length === 2 && planes.every((plane) => {
+      const isLoaded = plane.querySelector('img').naturalWidth > 0
+      return plane.hasAttribute('data-full') ? isLoaded : plane.querySelector('canvas')?.width > 0
+    })
+  })
+}
+
+export async function fullPhotosLoaded(page) {
+  await page.waitForFunction(() => {
+    const planes = [...document.querySelectorAll('[role=dialog] .photo-plane')]
+    return planes.length === 2 && planes.every((plane) => plane.hasAttribute('data-full') && plane.querySelector('img').naturalWidth > 0)
   })
 }
 

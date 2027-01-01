@@ -134,8 +134,9 @@ function assertSteadyFrames(frames, names) {
     const [name] = /\d-[가-힣]+/.exec(original.files[0])
     assert.deepEqual([...original.files, ...edited.files], [`원본 ${name}.jpg`, `수정본 ${name}-보정.jpg`])
     for (const photo of [original, edited]) {
+      assert.ok(photo.drawn.length <= 1, '그림이 겹친 프레임')
       assert.ok(isInside(photo.image, photo.pane), `${photo.files[0]}: 칸 밖으로 나간 프레임 ${JSON.stringify(photo.image)}`)
-      for (const picture of [photo.thumbnail, photo.source].filter(Boolean)) {
+      for (const picture of [photo.thumbnail, photo.source, ...photo.drawn].filter(Boolean)) {
         assert.equal(owners.get(picture) ?? photo.files[0], photo.files[0], '이전 사진이 남은 프레임')
         owners.set(picture, photo.files[0])
       }

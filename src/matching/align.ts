@@ -1,7 +1,8 @@
+import type { Size } from '../geometry.ts'
 import { PYRAMID_FACTORS, type PhotoFeatures } from './features.ts'
-import { hammingDistance } from './hash.ts'
+import { countBitsOfFour } from './hash.ts'
 import { DESCRIPTOR_WORDS, type Keypoints } from './keypoints.ts'
-import { sampleBilinear, type Plane } from './plane.ts'
+import { coverageOf, sampleBilinear, type Plane } from './plane.ts'
 import { createRandom } from './random.ts'
 import { composeTransforms, fitTransform, rescaleTransform, transformScale, type SimilarityTransform } from './similarity-transform.ts'
 
@@ -12,6 +13,7 @@ const MIN_INLIERS = 5
 const MAX_SCALE = 2.5
 const RESIDUAL_SCALE = 26
 const CONVERGED_SHIFT = 0.01
+const DAMPING = 1e-3
 
 export interface KeypointAgreement {
   readonly inliers: number
@@ -31,8 +33,7 @@ export function agreeOnKeypoints(a: Keypoints, b: Keypoints): KeypointAgreement 
     if (sample[0] === sample[1]) continue
     const candidate = fitTransform(from, to, sample)
     if (!candidate || !isPlausibleScale(candidate)) continue
-    const inliers = inliersOf(candidate, from, to)
-    if (inliers.length > best.length) best = inliers
+    if (countInliers(candidate, from, to) > best.length) best = inliersOf(candidate, from, to)
   }
   if (best.length < MIN_INLIERS) return { inliers: best.length, transform: null }
   const refined = fitTransform(from, to, best)
@@ -64,7 +65,7 @@ function mutualMatches(a: Keypoints, b: Keypoints) {
   for (let i = 0; i < countA; i++) {
     let nearest = MAX_DESCRIPTOR_DISTANCE
     for (let j = 0; j < countB; j++) {
-      const distance = hammingDistance(a.descriptors, b.descriptors, i * DESCRIPTOR_WORDS, j * DESCRIPTOR_WORDS, DESCRIPTOR_WORDS)
+      const distance = descriptorDistance(a.descriptors, b.descriptors, i * DESCRIPTOR_WORDS, j * DESCRIPTOR_WORDS)
       if (distance < nearest) {
         nearest = distance
         bestForA[i] = j
@@ -86,24 +87,40 @@ function mutualMatches(a: Keypoints, b: Keypoints) {
   return { from: Float32Array.from(from), to: Float32Array.from(to) }
 }
 
+function descriptorDistance(a: Uint32Array, b: Uint32Array, offsetA: number, offsetB: number): number {
+  let distance = 0
+  for (let word = 0; word < DESCRIPTOR_WORDS; word += 4) {
+    distance += countBitsOfFour(
+      a[offsetA + word]! ^ b[offsetB + word]!,
+      a[offsetA + word + 1]! ^ b[offsetB + word + 1]!,
+      a[offsetA + word + 2]! ^ b[offsetB + word + 2]!,
+      a[offsetA + word + 3]! ^ b[offsetB + word + 3]!,
+    )
+  }
+  return distance
+}
+
 function isPlausibleScale(transform: SimilarityTransform): boolean {
   const scale = transformScale(transform)
   return scale > 1 / MAX_SCALE && scale < MAX_SCALE
 }
 
-function inliersOf({ a, b, tx, ty }: SimilarityTransform, from: Float32Array, to: Float32Array): number[] {
+function inliersOf(transform: SimilarityTransform, from: Float32Array, to: Float32Array): number[] {
   const inliers: number[] = []
-  for (let i = 0; i < from.length; i += 2) {
-    const dx = a * from[i]! - b * from[i + 1]! + tx - to[i]!
-    const dy = b * from[i]! + a * from[i + 1]! + ty - to[i + 1]!
-    if (dx * dx + dy * dy < INLIER_DISTANCE * INLIER_DISTANCE) inliers.push(i / 2)
-  }
+  for (let i = 0; i < from.length; i += 2) if (isInlier(transform, from, to, i)) inliers.push(i / 2)
   return inliers
 }
 
-interface Size {
-  readonly width: number
-  readonly height: number
+function countInliers(transform: SimilarityTransform, from: Float32Array, to: Float32Array): number {
+  let count = 0
+  for (let i = 0; i < from.length; i += 2) if (isInlier(transform, from, to, i)) count++
+  return count
+}
+
+function isInlier({ a, b, tx, ty }: SimilarityTransform, from: Float32Array, to: Float32Array, i: number): boolean {
+  const dx = a * from[i]! - b * from[i + 1]! + tx - to[i]!
+  const dy = b * from[i]! + a * from[i + 1]! + ty - to[i + 1]!
+  return dx * dx + dy * dy < INLIER_DISTANCE * INLIER_DISTANCE
 }
 
 function centeredTransform(a: Size, b: Size): SimilarityTransform {
@@ -126,52 +143,67 @@ function refine(a: PhotoFeatures, b: PhotoFeatures, start: SimilarityTransform, 
 }
 
 function alignmentStep(a: Plane<Int8Array>, b: Plane<Int8Array>, transform: SimilarityTransform, stride: number) {
-  const normal = new Float64Array(16)
-  const right = new Float64Array(4)
-  const cx = a.width / 2
-  const cy = a.height / 2
-  const jacobian = new Float64Array(4)
+  const { width, height, data } = a
+  const { a: cos, b: sin, tx, ty } = transform
+  const cx = width / 2
+  const cy = height / 2
+  const right = b.width - 1
+  const bottom = b.height - 1
   let used = 0
-  for (let y = 1; y < a.height - 1; y += stride) {
-    for (let x = 1; x < a.width - 1; x += stride) {
+  let h00 = 0, h01 = 0, h02 = 0, h03 = 0, h11 = 0, h12 = 0, h13 = 0, h22 = 0, h23 = 0, h33 = 0
+  let g0 = 0, g1 = 0, g2 = 0, g3 = 0
+  for (let y = 1; y < height - 1; y += stride) {
+    const py = y + 0.5
+    const ry = py - cy
+    for (let x = 1; x < width - 1; x += stride) {
       const px = x + 0.5
-      const py = y + 0.5
-      const u = transform.a * px - transform.b * py + transform.tx - 0.5
-      const v = transform.b * px + transform.a * py + transform.ty - 0.5
-      if (u < 0 || v < 0 || u >= b.width - 1 || v >= b.height - 1) continue
-      const i = y * a.width + x
-      const gx = (a.data[i + 1]! - a.data[i - 1]!) / 2
-      const gy = (a.data[i + a.width]! - a.data[i - a.width]!) / 2
-      const residual = sampleBilinear(b, u, v) - a.data[i]!
+      const u = cos * px - sin * py + tx - 0.5
+      const v = sin * px + cos * py + ty - 0.5
+      if (u < 0 || v < 0 || u >= right || v >= bottom) continue
+      const i = y * width + x
+      const j2 = (data[i + 1]! - data[i - 1]!) / 2
+      const j3 = (data[i + width]! - data[i - width]!) / 2
+      const residual = sampleBilinear(b, u, v) - data[i]!
       const ratio = residual / RESIDUAL_SCALE
       const weight = 1 / (1 + ratio * ratio)
       const rx = px - cx
-      const ry = py - cy
-      jacobian[0] = gx * rx + gy * ry
-      jacobian[1] = gy * rx - gx * ry
-      jacobian[2] = gx
-      jacobian[3] = gy
-      for (let r = 0; r < 4; r++) {
-        const scaled = jacobian[r]! * weight
-        right[r]! -= scaled * residual
-        for (let c = r; c < 4; c++) normal[r * 4 + c]! += scaled * jacobian[c]!
-      }
+      const j0 = j2 * rx + j3 * ry
+      const j1 = j3 * rx - j2 * ry
+      const w0 = j0 * weight
+      const w1 = j1 * weight
+      const w2 = j2 * weight
+      const w3 = j3 * weight
+      g0 -= w0 * residual
+      g1 -= w1 * residual
+      g2 -= w2 * residual
+      g3 -= w3 * residual
+      h00 += w0 * j0
+      h01 += w0 * j1
+      h02 += w0 * j2
+      h03 += w0 * j3
+      h11 += w1 * j1
+      h12 += w1 * j2
+      h13 += w1 * j3
+      h22 += w2 * j2
+      h23 += w2 * j3
+      h33 += w3 * j3
       used++
     }
   }
   if (used < 64) return null
-  const solved = solveSymmetric(normal, right)
+  const solved = solveLinear([
+    [h00 + DAMPING, h01, h02, h03, g0],
+    [h01, h11 + DAMPING, h12, h13, g1],
+    [h02, h12, h22 + DAMPING, h23, g2],
+    [h03, h13, h23, h33 + DAMPING, g3],
+  ])
   if (!solved) return null
   const [da, db, dx, dy] = solved as [number, number, number, number]
   const step = { a: 1 + da, b: db, tx: dx - da * cx + db * cy, ty: dy - db * cx - da * cy }
   return { transform: step, shift: Math.abs(dx) + Math.abs(dy) + (Math.abs(da) + Math.abs(db)) * cx }
 }
 
-function solveSymmetric(upper: Float64Array, right: Float64Array): number[] | null {
-  const m = Array.from({ length: 4 }, (_, r) => [
-    ...Array.from({ length: 4 }, (__, c) => upper[Math.min(r, c) * 4 + Math.max(r, c)]! + (r === c ? 1e-3 : 0)),
-    right[r]!,
-  ])
+function solveLinear(m: number[][]): number[] | null {
   for (let col = 0; col < 4; col++) {
     let pivot = col
     for (let r = col + 1; r < 4; r++) if (Math.abs(m[r]![col]!) > Math.abs(m[pivot]![col]!)) pivot = r
@@ -188,15 +220,18 @@ function solveSymmetric(upper: Float64Array, right: Float64Array): number[] | nu
 
 function correlationAt(a: Plane<Int8Array>, b: Plane<Int8Array>, fullTransform: SimilarityTransform, level: number): number {
   const transform = rescaleTransform(fullTransform, 1 / PYRAMID_FACTORS[level]!)
+  const { a: cos, b: sin, tx, ty } = transform
+  const right = b.width - 1
+  const bottom = b.height - 1
   let dot = 0
   let energyA = 1
   let energyB = 1
   let inside = 0
   for (let y = 0; y < a.height; y++) {
     for (let x = 0; x < a.width; x++) {
-      const u = transform.a * (x + 0.5) - transform.b * (y + 0.5) + transform.tx - 0.5
-      const v = transform.b * (x + 0.5) + transform.a * (y + 0.5) + transform.ty - 0.5
-      if (u < 0 || v < 0 || u >= b.width - 1 || v >= b.height - 1) continue
+      const u = cos * (x + 0.5) - sin * (y + 0.5) + tx - 0.5
+      const v = sin * (x + 0.5) + cos * (y + 0.5) + ty - 0.5
+      if (u < 0 || v < 0 || u >= right || v >= bottom) continue
       const valueA = a.data[y * a.width + x]!
       const valueB = sampleBilinear(b, u, v)
       dot += valueA * valueB
@@ -205,7 +240,5 @@ function correlationAt(a: Plane<Int8Array>, b: Plane<Int8Array>, fullTransform: 
       inside++
     }
   }
-  const scale = transformScale(transform)
-  const covered = Math.max(inside / (a.width * a.height), (inside * scale * scale) / (b.width * b.height))
-  return (dot / Math.sqrt(energyA * energyB)) * Math.min(1, covered)
+  return (dot / Math.sqrt(energyA * energyB)) * Math.min(1, coverageOf(a, b, transform, inside))
 }

@@ -13,7 +13,7 @@ const CELL_SIZE = 24
 const KEYPOINTS_PER_CELL = 3
 const PATTERN_SEED = 20260101
 const MIN_CORNER_STRENGTH = 0.02
-export const DESCRIPTOR_BITS = 256
+const DESCRIPTOR_BITS = 256
 export const DESCRIPTOR_WORDS = DESCRIPTOR_BITS / 32
 
 export interface Keypoints {

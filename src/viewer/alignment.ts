@@ -1,11 +1,7 @@
 import type { ComparedPair } from '../analysis/protocol.ts'
+import type { Size } from '../geometry.ts'
 import { workingSize } from '../matching/features.ts'
 import type { SimilarityTransform } from '../matching/similarity-transform.ts'
-
-export interface Size {
-  readonly width: number
-  readonly height: number
-}
 
 export interface Box extends Size {
   readonly x: number

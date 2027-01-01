@@ -1,7 +1,6 @@
-import type { ComparedPair } from '../analysis/protocol.ts'
-import { pairPhotos } from '../matching/pairing.ts'
+import { pairKey, photoIdsOf } from '../pair-key.ts'
 import type { Photo } from '../photos/photo.ts'
-import { isPinned, mergeRecords, pairKey, photoIdsOf, type ReviewRecords, type Verdict } from './records.ts'
+import { isPinned, mergeRecords, type ReviewRecords, type Verdict } from './records.ts'
 import { guessRoles, type RoleEvidence } from './roles.ts'
 
 export interface ProposedPair {
@@ -25,12 +24,6 @@ export interface Board {
 }
 
 const byName = new Intl.Collator('ko', { numeric: true })
-
-export function proposePairs(photos: readonly Photo[], compared: readonly ComparedPair[]): ProposedPair[] {
-  const indexOf = new Map(photos.map(({ id }, i) => [id, i]))
-  const edges = compared.map(({ a, b, score, detail }) => ({ a: indexOf.get(a)!, b: indexOf.get(b)!, score, detail }))
-  return pairPhotos(photos.length, edges).map(({ a, b, isConfident }) => ({ key: pairKey(photos[a]!.id, photos[b]!.id), isConfident }))
-}
 
 export function buildBoard(photos: readonly Photo[], proposed: readonly ProposedPair[], records: ReviewRecords): Board {
   const photoOf = new Map(photos.map((photo) => [photo.id, photo]))

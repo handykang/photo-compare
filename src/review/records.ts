@@ -11,14 +11,6 @@ export type ReviewRecords = Readonly<Record<string, ReviewRecord>>
 
 export const RECORDS_KEY = 'photo-compare:records:v1'
 
-export function pairKey(a: string, b: string): string {
-  return a < b ? `${a}|${b}` : `${b}|${a}`
-}
-
-export function photoIdsOf(key: string): [string, string] {
-  return key.split('|') as [string, string]
-}
-
 export function isPinned({ link, verdict }: ReviewRecord): boolean {
   return link !== 'split' && (link === 'joined' || verdict !== undefined)
 }

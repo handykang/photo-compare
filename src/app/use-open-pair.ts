@@ -1,6 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 
-export function useOpenPair() {
+export interface OpenPair {
+  readonly openKey: string | null
+  readonly openPair: (key: string) => void
+  readonly closePair: () => void
+}
+
+export function useOpenPair(): OpenPair {
   const [openKey, setOpenKey] = useState<string | null>(null)
   const opener = useRef<HTMLElement | null>(null)
 

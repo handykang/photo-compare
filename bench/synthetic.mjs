@@ -13,7 +13,7 @@ let external = 0
 
 async function measure({ name, seed }) {
   const files = await drawSynthetic(app.browser, ({ createCase }, input) => createCase(input.name, input.seed), { name, seed })
-  const shotOf = new Map(await Promise.all(files.map(async (file) => [await contentIdOf(new Blob([file.buffer])), file.name.replace(/\.\w+$/, '')])))
+  const shotOf = new Map(await Promise.all(files.map(async (file) => [await contentIdOf(file.buffer), file.name.replace(/\.\w+$/, '')])))
   const shots = [...shotOf.values()]
   const expected = shots.length - new Set(shots).size
   const result = await analyzeInApp(app, files.map((file, i) => ({ ...file, name: `${i}.jpg` })))

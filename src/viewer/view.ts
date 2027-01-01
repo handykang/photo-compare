@@ -1,4 +1,5 @@
-import type { Box, Matrix, Size } from './alignment.ts'
+import type { Size } from '../geometry.ts'
+import type { Box, Matrix } from './alignment.ts'
 
 export interface Point {
   readonly x: number

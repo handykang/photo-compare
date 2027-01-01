@@ -1,10 +1,11 @@
+import type { Size } from '../geometry.ts'
 import { perceptualHash } from './hash.ts'
 import { findKeypoints, type Keypoints } from './keypoints.ts'
 import { boxBlur, resizeByArea, type Plane } from './plane.ts'
 
-export const WORKING_EDGE = 384
+const WORKING_EDGE = 384
 export const PYRAMID_FACTORS = [1, 2, 4] as const
-export const NORMALIZED_UNIT = 32
+const NORMALIZED_UNIT = 32
 const CONTRAST_RADIUS = 8
 const CONTRAST_FLOOR = 5
 const INT8_LIMIT = 127
@@ -18,19 +19,19 @@ export interface PhotoFeatures {
   readonly hash: Uint32Array
 }
 
-export function workingSize(width: number, height: number): { width: number; height: number } {
+export function workingSize(width: number, height: number): Size {
   const scale = WORKING_EDGE / Math.max(width, height)
   return { width: Math.max(8, Math.round(width * scale)), height: Math.max(8, Math.round(height * scale)) }
 }
 
-export function extractFeatures(source: Plane, original: { width: number; height: number }): PhotoFeatures {
+export function extractFeatures(source: Plane, original: Size): PhotoFeatures {
   const size = workingSize(original.width, original.height)
   const luma = resizeByArea(source, size.width, size.height)
   const normalized = normalizeContrast(luma)
   return {
     width: original.width,
     height: original.height,
-    luma: { ...size, data: Uint8Array.from(boxBlur(luma, 1).data, Math.round) },
+    luma: { ...size, data: roundToBytes(boxBlur(luma, 1).data) },
     pyramid: PYRAMID_FACTORS.map((factor) => quantize(shrink(normalized, factor))),
     keypoints: findKeypoints(normalized),
     hash: perceptualHash(luma),
@@ -53,7 +54,14 @@ function normalizeContrast(plane: Plane, floor = CONTRAST_FLOOR): Plane {
   return { ...plane, data }
 }
 
+function roundToBytes(values: Float32Array): Uint8Array<ArrayBuffer> {
+  const bytes = new Uint8Array(values.length)
+  for (let i = 0; i < values.length; i++) bytes[i] = Math.round(values[i]!)
+  return bytes
+}
+
 function quantize({ width, height, data }: Plane): Plane<Int8Array> {
-  const clamped = Int8Array.from(data, (v) => Math.max(-INT8_LIMIT, Math.min(INT8_LIMIT, Math.round(v * NORMALIZED_UNIT))))
+  const clamped = new Int8Array(data.length)
+  for (let i = 0; i < data.length; i++) clamped[i] = Math.max(-INT8_LIMIT, Math.min(INT8_LIMIT, Math.round(data[i]! * NORMALIZED_UNIT)))
   return { width, height, data: clamped }
 }

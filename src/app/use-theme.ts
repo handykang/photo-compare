@@ -1,37 +1,48 @@
-import { useEffect, useState } from 'react'
+import { useSyncExternalStore } from 'react'
 
 type Theme = 'light' | 'dark'
 
 const THEME_KEY = 'photo-compare:theme'
-const systemDark = matchMedia('(prefers-color-scheme: dark)')
+const listeners = new Set<() => void>()
+let chosen: Theme | null | undefined
 
 export function useTheme(): { theme: Theme; toggleTheme: () => void } {
-  const [chosen, setChosen] = useState(readChosen)
-  const [system, setSystem] = useState(systemTheme)
-  const theme = chosen ?? system
-
-  useEffect(() => {
-    const follow = () => setSystem(systemTheme())
-    systemDark.addEventListener('change', follow)
-    return () => systemDark.removeEventListener('change', follow)
-  }, [])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark')
-  }, [theme])
-
-  const toggleTheme = () => {
-    const next = theme === 'dark' ? 'light' : 'dark'
-    const override = next === system ? null : next
-    writeChosen(override)
-    setChosen(override)
-  }
-
+  const theme = useSyncExternalStore(listen, currentTheme, (): Theme => 'light')
   return { theme, toggleTheme }
 }
 
+function toggleTheme() {
+  const next = currentTheme() === 'dark' ? 'light' : 'dark'
+  chosen = next === systemTheme() ? null : next
+  writeChosen(chosen)
+  for (const listener of listeners) listener()
+}
+
+function listen(onChange: () => void): () => void {
+  const show = () => {
+    document.documentElement.classList.toggle('dark', currentTheme() === 'dark')
+    onChange()
+  }
+  const system = systemDark()
+  listeners.add(show)
+  system.addEventListener('change', show)
+  return () => {
+    listeners.delete(show)
+    system.removeEventListener('change', show)
+  }
+}
+
+function currentTheme(): Theme {
+  if (chosen === undefined) chosen = readChosen()
+  return chosen ?? systemTheme()
+}
+
+function systemDark(): MediaQueryList {
+  return matchMedia('(prefers-color-scheme: dark)')
+}
+
 function systemTheme(): Theme {
-  return systemDark.matches ? 'dark' : 'light'
+  return systemDark().matches ? 'dark' : 'light'
 }
 
 function readChosen(): Theme | null {

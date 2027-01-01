@@ -75,31 +75,32 @@
         "web": {
           "path": "/",
           "image": "shots/result-web.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:8e8f6d76ff7b22f99ede9ed16aef89c85c761e51bd3b48bf0fe84efa5bbb0ef5"
+            "fingerprint": "sha256:c96c3625cd342e2805c12a4b77af9b71687116b7fba439a1dc288d393f54073a"
           }
         },
         "phone": {
           "path": "/",
           "image": "shots/result-phone.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:0997a0b3bfaaa05f83d4ce4e98f5f854e3d0dd0328f987e31252d380e51bdd59"
+            "fingerprint": "sha256:90bfe8b1a5aa0075ad993daa2d18da58fd3bfbefddc8e60f6b03d070c1e629a7"
           }
         }
       },
       "agent": {
         "codeRefs": [
-          "src/app/app.tsx",
+          "src/app/workspace.tsx",
+          "src/app/photo-session.ts",
           "src/ui/pair-card.tsx",
           "src/review/board.ts",
           "src/matching/pairing.ts"
@@ -128,25 +129,25 @@
         "web": {
           "path": "/",
           "image": "shots/check-web.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:c563a6864c7421a9cd41ca35f8a98b45aeeaea1b8bae5ca1749474d3287a747b"
+            "fingerprint": "sha256:1e636316b44b272ecfe59d8f967b77314b0d3fe77d675219992d2ab4befd17ca"
           }
         },
         "phone": {
           "path": "/",
           "image": "shots/check-phone.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:f0746fc2821c1c0afacbcb7d9301cc959814ad123201fce38aca562622dee712"
+            "fingerprint": "sha256:fc9c1f1ccfd804dbea21d5196cdbdeaab191f0f0a1a2820a0f98b8e1c646be52"
           }
         }
       },
@@ -179,25 +180,25 @@
         "web": {
           "path": "/",
           "image": "shots/side-web.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:8037f3f7e7cd5825860ece46662627c00893a2b0adf6f1a69c3fa6c906d6d132"
+            "fingerprint": "sha256:2205c73a447cb718432f7dc2945b0b6b530a9933e06b465f3814144b6d383f4f"
           }
         },
         "phone": {
           "path": "/",
           "image": "shots/side-phone.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:407337e9f40330dd5cccfe6f8c2f9b5b11f8de674c1491aeaedbe1cbcab1a7f8"
+            "fingerprint": "sha256:e01089d52c68d0357f59e25d7cb8daa08f5ef6b5147873d9214da736f6b8872d"
           }
         }
       },
@@ -205,6 +206,7 @@
         "codeRefs": [
           "src/viewer/compare-view.tsx",
           "src/viewer/photo-stage.tsx",
+          "src/viewer/screen-pictures.ts",
           "src/viewer/stage-controller.ts",
           "src/viewer/view.ts"
         ],
@@ -232,32 +234,33 @@
         "web": {
           "path": "/",
           "image": "shots/split-web.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:5922cb2cd4ccb0fda9b755a9a984d5033d3b25fef25b2787ab74cd908e568766"
+            "fingerprint": "sha256:496bf8427d994db9f166be68d6b90df5d8dca39e2c0b0178a37115ad51cc07aa"
           }
         },
         "phone": {
           "path": "/",
           "image": "shots/split-phone.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:477b132e0c7535e25b5b46a2884e515dc13cb26ba6809ba6ce21653bba909a31"
+            "fingerprint": "sha256:345ce9419cadf5b1fbdb786bbe8fd56d7e46b21106c4f512c321b91e348b22cb"
           }
         }
       },
       "agent": {
         "codeRefs": [
           "src/viewer/stage-controller.ts",
-          "src/viewer/photo-stage.tsx"
+          "src/viewer/photo-stage.tsx",
+          "src/viewer/screen-pictures.ts"
         ],
         "testRefs": [
           "e2e/compare.test.mjs"
@@ -283,25 +286,25 @@
         "web": {
           "path": "/",
           "image": "shots/redo-web.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:b6b02f22c9d3d2072d317c5609cbc34ba8c35c4504ab9a29e28169c3e2fa7aec"
+            "fingerprint": "sha256:f35490e77e866bed19314f3c00bb810538a8993e6e935df7d053be5bf476c1de"
           }
         },
         "phone": {
           "path": "/",
           "image": "shots/redo-phone.webp",
-          "checkedAt": "2026-12-30",
+          "checkedAt": "2027-01-01",
           "shot": {
             "source": "capture",
-            "capturedAt": "2026-12-30",
+            "capturedAt": "2027-01-01",
             "verification": "unchecked",
             "masked": false,
-            "fingerprint": "sha256:928a10dcabb9ecc512667da7c39daca6e2354cf114fa52326e1c0ff019555228"
+            "fingerprint": "sha256:19f1aeab1744b8207bc560cdf941d0b07ed9b2589ed90d8cebf289e6b23c3b1e"
           }
         }
       },

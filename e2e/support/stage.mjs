@@ -12,15 +12,17 @@ export const settle = (page) => page.evaluate(() => new Promise((resolve) => req
 export async function measure(page) {
   await photosLoaded(page)
   await settle(page)
-  return page.evaluate(() => {
+  const seen = await page.evaluate(() => {
     const read = (name) => {
       const pane = document.querySelector(`[data-testid=${name}-pane]`)
       const image = pane.querySelector('img')
       const box = ({ x, y, width, height }) => ({ x, y, width, height })
-      return { isVisible: image.checkVisibility({ visibilityProperty: true }), file: image.alt, natural: image.naturalWidth, image: box(image.getBoundingClientRect()), pane: box(pane.getBoundingClientRect()) }
+      return { isVisible: image.checkVisibility({ visibilityProperty: true }), file: image.alt, natural: Number(image.getAttribute('width')), loaded: image.naturalWidth, image: box(image.getBoundingClientRect()), pane: box(pane.getBoundingClientRect()) }
     }
     return { original: read('original'), edited: read('edited'), percent: Number.parseInt(document.querySelector('[data-testid=zoom]').textContent), pixelRatio: window.devicePixelRatio }
   })
+  for (const { file, natural, loaded } of [seen.original, seen.edited]) assert.ok(natural > 0 && [0, natural].includes(loaded), `${file}: 폭 ${natural}, 불러온 폭 ${loaded}`)
+  return seen
 }
 
 export const isWhole = ({ image, pane, isVisible }) => isVisible && isInside(image, pane)
@@ -36,6 +38,8 @@ export function assertPercentIsReal({ original, percent, pixelRatio }, label) {
 export async function watchFrames(page) {
   await page.evaluate(() => {
     window.shownFrames = []
+    const canvases = new Map()
+    const nameOf = (canvas) => canvases.get(canvas) ?? canvases.set(canvas, `그림 ${canvases.size}`).get(canvas)
     const box = (element) => {
       const { x, y, width, height } = element.getBoundingClientRect()
       return { x, y, width, height }
@@ -47,6 +51,7 @@ export async function watchFrames(page) {
       return {
         files: images.map(({ alt }) => alt),
         source: images[0].getAttribute('src'),
+        drawn: [...plane.querySelectorAll('canvas')].map(nameOf),
         thumbnail: plane.style.backgroundImage,
         isVisible: plane.checkVisibility({ visibilityProperty: true }),
         image: box(images[0]),
