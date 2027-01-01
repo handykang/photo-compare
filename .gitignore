@@ -4,3 +4,4 @@ dist/
 *.local
 .private/
 featuremap-dist/
+bench/.cache/
