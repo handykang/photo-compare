@@ -7,6 +7,7 @@ import { ProblemNotice } from '../ui/problem-notice.tsx'
 import { ProgressLine } from '../ui/progress-line.tsx'
 import { StartScreen } from '../ui/start-screen.tsx'
 import { StorageNote } from '../ui/storage-note.tsx'
+import { useEarlyPress } from './use-early-press.ts'
 import { useOpenPair } from './use-open-pair.ts'
 import { usePhotos } from './use-photos.ts'
 import { useRecords } from './use-records.ts'
@@ -19,6 +20,7 @@ export function App() {
   const { records, isSaved, changeRecords } = useRecords()
   const openPair = useOpenPair()
   const isHydrated = useHydrated()
+  useEarlyPress()
   const openDemo = async () => {
     const files = await loadDemo().then(({ createDemoFiles }) => createDemoFiles(), () => null)
     if (files) await addFiles(files)
