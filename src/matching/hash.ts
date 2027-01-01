@@ -4,7 +4,9 @@ const DHASH_WIDTH = 9
 const DHASH_HEIGHT = 8
 const DCT_SIZE = 32
 const PHASH_SIZE = 8
-export const HASH_BITS = 128
+const HASH_BITS = 128
+const COSINES = Array.from({ length: PHASH_SIZE + 1 }, (_, frequency) =>
+  Float64Array.from({ length: DCT_SIZE }, (__, i) => Math.cos(((2 * i + 1) * frequency * Math.PI) / (2 * DCT_SIZE))))
 
 export function perceptualHash(luma: Plane): Uint32Array {
   const bits = [...differenceBits(luma), ...frequencyBits(luma)]
@@ -15,16 +17,20 @@ export function perceptualHash(luma: Plane): Uint32Array {
   return words
 }
 
-export function hammingDistance(a: Uint32Array, b: Uint32Array, offsetA = 0, offsetB = 0, words = a.length): number {
-  let distance = 0
-  for (let i = 0; i < words; i++) distance += countBits(a[offsetA + i]! ^ b[offsetB + i]!)
-  return distance
+export function hammingDistance(a: Uint32Array, b: Uint32Array): number {
+  return countBitsOfFour(a[0]! ^ b[0]!, a[1]! ^ b[1]!, a[2]! ^ b[2]!, a[3]! ^ b[3]!)
 }
 
-function countBits(value: number): number {
-  let v = value - ((value >>> 1) & 0x55555555)
-  v = (v & 0x33333333) + ((v >>> 2) & 0x33333333)
-  return Math.imul((v + (v >>> 4)) & 0x0f0f0f0f, 0x01010101) >>> 24
+export function countBitsOfFour(a: number, b: number, c: number, d: number): number {
+  const first = countsPerNibble(a) + countsPerNibble(b)
+  const second = countsPerNibble(c) + countsPerNibble(d)
+  const perByte = (first & 0x0f0f0f0f) + ((first >>> 4) & 0x0f0f0f0f) + (second & 0x0f0f0f0f) + ((second >>> 4) & 0x0f0f0f0f)
+  return Math.imul(perByte, 0x01010101) >>> 24
+}
+
+function countsPerNibble(value: number): number {
+  const perPair = value - ((value >>> 1) & 0x55555555)
+  return (perPair & 0x33333333) + ((perPair >>> 2) & 0x33333333)
 }
 
 function differenceBits(luma: Plane): boolean[] {
@@ -46,9 +52,9 @@ function frequencyBits(luma: Plane): boolean[] {
     for (let u = 1; u <= PHASH_SIZE; u++) {
       let sum = 0
       for (let y = 0; y < DCT_SIZE; y++) {
-        const cy = Math.cos(((2 * y + 1) * v * Math.PI) / (2 * DCT_SIZE))
+        const cy = COSINES[v]![y]!
         for (let x = 0; x < DCT_SIZE; x++) {
-          sum += small.data[y * DCT_SIZE + x]! * cy * Math.cos(((2 * x + 1) * u * Math.PI) / (2 * DCT_SIZE))
+          sum += small.data[y * DCT_SIZE + x]! * cy * COSINES[u]![x]!
         }
       }
       coefficients.push(sum)

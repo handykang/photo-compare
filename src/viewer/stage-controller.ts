@@ -1,4 +1,5 @@
-import { areaOfBoth, multiply, wholeOf, type Box, type Matrix, type Size } from './alignment.ts'
+import type { Size } from '../geometry.ts'
+import { areaOfBoth, multiply, wholeOf, type Box, type Matrix } from './alignment.ts'
 import { fittedView, panBy, shownView, viewMatrix, zoomAt, zoomPercent, zoomTo, type Frame, type Point, type View } from './view.ts'
 
 export type StageLayout = 'side' | 'split'

@@ -1,6 +1,7 @@
-export interface Plane<Data extends Uint8Array | Int8Array | Float32Array = Float32Array> {
-  readonly width: number
-  readonly height: number
+import type { Size } from '../geometry.ts'
+import type { SimilarityTransform } from './similarity-transform.ts'
+
+export interface Plane<Data extends Uint8Array | Int8Array | Float32Array = Float32Array> extends Size {
   readonly data: Data
 }
 
@@ -44,16 +45,21 @@ export function boxBlur(source: Plane, radius: number): Plane {
   return blurColumns(blurRows(source, radius), radius)
 }
 
-export function sampleBilinear(plane: Plane<Uint8Array | Int8Array | Float32Array>, x: number, y: number): number {
+export function sampleBilinear(plane: Plane<Uint8Array | Int8Array>, x: number, y: number): number {
   const { width, data } = plane
-  const x0 = Math.floor(x)
-  const y0 = Math.floor(y)
+  const x0 = Math.trunc(x)
+  const y0 = Math.trunc(y)
   const fx = x - x0
   const fy = y - y0
   const i = y0 * width + x0
   const top = data[i]! + (data[i + 1]! - data[i]!) * fx
   const bottom = data[i + width]! + (data[i + width + 1]! - data[i + width]!) * fx
   return top + (bottom - top) * fy
+}
+
+export function coverageOf(a: Size, b: Size, { a: cos, b: sin }: SimilarityTransform, insidePixels: number): number {
+  const scale = Math.hypot(cos, sin)
+  return Math.max(insidePixels / (a.width * a.height), (insidePixels * scale * scale) / (b.width * b.height))
 }
 
 function areaWeights(from: number, to: number) {
