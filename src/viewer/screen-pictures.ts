@@ -68,11 +68,15 @@ async function drawForScreen({ file, width, height }: Photo, screen: Size): Prom
   const canvas = document.createElement('canvas')
   canvas.width = Math.round(width * scale)
   canvas.height = Math.round(height * scale)
-  const context = canvas.getContext('2d', { colorSpace: 'display-p3' })!
+  const context = canvas.getContext('2d', { colorSpace: screenColorSpace() })!
   context.imageSmoothingQuality = 'high'
   context.drawImage(picture, 0, 0, canvas.width, canvas.height)
   picture.close()
   return { canvas, scale }
+}
+
+function screenColorSpace(): PredefinedColorSpace {
+  return matchMedia('(color-gamut: p3)').matches ? 'display-p3' : 'srgb'
 }
 
 function nothingDrawn(): ScreenPicture {

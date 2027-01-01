@@ -76,6 +76,13 @@ export async function photosLoaded(page) {
   })
 }
 
+export async function fullPhotosLoaded(page) {
+  await page.waitForFunction(() => {
+    const planes = [...document.querySelectorAll('[role=dialog] .photo-plane')]
+    return planes.length === 2 && planes.every((plane) => plane.hasAttribute('data-full') && plane.querySelector('img').naturalWidth > 0)
+  })
+}
+
 export async function addFiles(page, files) {
   await page.getByTestId('files-input').setInputFiles(files)
   await page.getByRole('tab', { name: /^전체/ }).or(page.getByRole('alert')).first().waitFor({ timeout: 60_000 })

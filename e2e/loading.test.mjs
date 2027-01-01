@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { addFiles, counts, openDemo, openPair, planeMatrix, startApp } from './support/app.mjs'
+import { addFiles, counts, fullPhotosLoaded, openDemo, openPair, planeMatrix, startApp } from './support/app.mjs'
 import { withOrientation } from './support/synthetic.mjs'
 
 const app = startApp()
@@ -191,6 +191,43 @@ test('맞춤에서는 화면 크기로 줄인 그림을, 확대하면 원본을 
 
   assert.ok(fitted.width >= 5800 * scale && fitted.width < 5800 / 2, `그림 폭 ${fitted.width}`)
   assert.deepEqual([fitted.isFull, zoomed.isFull], [false, true])
+  await finish()
+})
+
+const shownColour = async (page) => {
+  const pane = await page.getByTestId('original-pane').boundingBox()
+  const screen = await page.screenshot({ clip: { x: pane.x + pane.width / 2 - 20, y: pane.y + pane.height / 2 - 20, width: 40, height: 40 } })
+  return page.evaluate(async (bytes) => {
+    const bitmap = await createImageBitmap(new Blob([Uint8Array.from(bytes)], { type: 'image/png' }))
+    const context = new OffscreenCanvas(40, 40).getContext('2d')
+    context.drawImage(bitmap, 0, 0)
+    const { data } = context.getImageData(0, 0, 40, 40)
+    return [0, 1, 2].map((channel) => data.filter((_, i) => i % 4 === channel).reduce((sum, value) => sum + value, 0) / 1600)
+  }, [...screen])
+}
+
+test('맞춤에서 보는 색이 원본을 펼친 100%의 색과 같다', async () => {
+  const { page, finish } = await app.open()
+  const files = await app.draw(async ({ createAlbum }, pairs) => Promise.all((await createAlbum(pairs)).map(async ({ name, blob }) => {
+    const bitmap = await createImageBitmap(blob)
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext('2d')
+    context.drawImage(bitmap, 0, 0)
+    context.fillStyle = '#e8a078'
+    context.fillRect(bitmap.width * 0.4, bitmap.height * 0.4, bitmap.width * 0.2, bitmap.height * 0.2)
+    return { name, blob: await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 }) }
+  })), [{ name: '살색', seed: 3, width: 3000, height: 2000, change: { brightness: 1.1 } }])
+  await addFiles(page, files)
+  await openPair(page, '살색-보정.jpg')
+
+  const fitted = await shownColour(page)
+  await page.keyboard.press('1')
+  await fullPhotosLoaded(page)
+  await page.getByTestId('original-pane').locator('img').evaluate((image) => image.decode())
+  await page.waitForTimeout(500)
+  const full = await shownColour(page)
+
+  assert.ok(fitted.every((value, i) => Math.abs(value - full[i]) <= 1.5), `맞춤 ${fitted} · 100% ${full}`)
   await finish()
 })
 
