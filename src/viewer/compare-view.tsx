@@ -16,7 +16,7 @@ const PAN_STEP = 80
 
 interface CompareViewProps {
   readonly pairs: readonly BoardPair[]
-  readonly startOrder: readonly string[]
+  readonly listedKeys: readonly string[]
   readonly startKey: string
   readonly layout: StageLayout
   readonly onLayout: (layout: StageLayout) => void
@@ -27,8 +27,9 @@ interface CompareViewProps {
   readonly onClose: () => void
 }
 
-export function CompareView({ pairs, startOrder, startKey, layout, onLayout, comparePair, onVerdict, onMemo, onSwap, onClose }: CompareViewProps) {
-  const [order] = useState(startOrder)
+export function CompareView({ pairs, listedKeys, startKey, layout, onLayout, comparePair, onVerdict, onMemo, onSwap, onClose }: CompareViewProps) {
+  const [firstListed] = useState(listedKeys)
+  const order = [...new Set([...firstListed, ...listedKeys])]
   const [key, setKey] = useState(startKey)
   const [percent, setPercent] = useState(0)
   const dialog = useRef<HTMLDivElement>(null)

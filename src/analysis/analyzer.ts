@@ -1,64 +1,113 @@
+import type { PhotoFeatures } from '../matching/features.ts'
 import { shortlist } from '../matching/shortlist.ts'
+import { pairKey } from '../pair-key.ts'
 import type { AnalyzedPhoto, ComparedPair, PhotoPair, ScannedPair } from './protocol.ts'
 import { WorkerPool, WorkerStoppedError } from './worker-pool.ts'
 import AnalysisWorker from './worker.ts?worker&inline'
 
-const MAX_WORKERS = 3
-const PAIRS_PER_TASK = 24
+const MAX_WORKERS = 6
+const CORES_LEFT_FOR_SCREEN = 2
+const PAIRS_PER_SCAN = 64
+const PAIRS_PER_COMPARE = 4
+const EARLY_CANDIDATES = 3
+const EARLY_INLIERS = 20
+
+export type Reading = AnalyzedPhoto | 'unreadable' | 'duplicate'
+
+export interface AnalysisWatcher {
+  readonly onRead: (file: File, reading: Reading) => void
+  readonly onEarlyCompared: (compared: readonly ComparedPair[]) => void
+  readonly onProgress: (share: number) => void
+}
 
 export class Analyzer {
-  readonly #pool = new WorkerPool(Math.max(1, Math.min(MAX_WORKERS, navigator.hardwareConcurrency - 1)), () => new AnalysisWorker())
-  readonly #learned: string[] = []
+  readonly #features = new Map<string, PhotoFeatures>()
   readonly #scanned: ScannedPair[] = []
   readonly #compared = new Map<string, ComparedPair>()
+  readonly #pools = new Set<WorkerPool>()
+  #isClosed = false
 
-  async analyze(files: readonly File[], onDone: (file: File, result: AnalyzedPhoto | null) => void) {
-    await this.#pool.spread(files, async (file, lane) => {
-      onDone(file, await this.#pool.run(lane, 'analyze', file).catch(nullIfUnreadable))
+  async add(files: readonly File[], { onRead, onEarlyCompared, onProgress }: AnalysisWatcher): Promise<ComparedPair[]> {
+    return this.#withPool(Math.min(files.length, workersForAlbum()), [...this.#features.keys()], async (pool) => {
+      await Promise.all(files.map(async (file) => {
+        const reading = await this.#read(pool, file)
+        onRead(file, reading)
+        if (typeof reading === 'string') return
+        const neighbours = await this.#scanAgainstOthers(pool, reading)
+        if (neighbours.length === 0) return
+        await this.#compareAll(pool, neighbours)
+        onEarlyCompared([...this.#compared.values()])
+      }))
+      const promising = this.#promisingPairs()
+      await this.#compareAll(pool, promising, onProgress)
+      return promising.map((pair) => this.#compared.get(keyOf(pair))!)
     })
-  }
-
-  async match(added: readonly AnalyzedPhoto[], onProgress: (share: number) => void): Promise<ComparedPair[]> {
-    await this.#pool.runOnAll('learn', added.map(({ id, features }) => ({ id, features })))
-    const unscanned = added.flatMap(({ id }, i) => [...this.#learned, ...added.slice(0, i).map((photo) => photo.id)].map((other) => inFixedOrder({ a: other, b: id })))
-    this.#learned.push(...added.map(({ id }) => id))
-    this.#scanned.push(...(await this.#inChunks('scan', unscanned, () => {})))
-    const promising = this.#promisingPairs().filter((pair) => !this.#compared.has(keyOf(pair)))
-    for (const pair of await this.#inChunks('compare', promising, onProgress)) this.#compared.set(keyOf(pair), pair)
-    return [...this.#compared.values()]
   }
 
   async compare(pair: PhotoPair): Promise<ComparedPair> {
     const ordered = inFixedOrder(pair)
-    const cached = this.#compared.get(keyOf(ordered))
-    if (cached) return cached
-    const [compared] = await this.#pool.run(0, 'compare', [ordered])
-    this.#compared.set(keyOf(ordered), compared!)
-    return compared!
+    const known = this.#compared.get(keyOf(ordered))
+    if (known) return known
+    await this.#withPool(1, [ordered.a, ordered.b], (pool) => this.#compareAll(pool, [ordered]))
+    return this.#compared.get(keyOf(ordered))!
   }
 
   close() {
-    this.#pool.close()
+    this.#isClosed = true
+    for (const pool of this.#pools) pool.close()
+  }
+
+  async #withPool<Result>(size: number, ids: readonly string[], work: (pool: WorkerPool) => Promise<Result>): Promise<Result> {
+    if (this.#isClosed) throw new WorkerStoppedError('closed')
+    const pool = new WorkerPool(size, () => new AnalysisWorker())
+    this.#pools.add(pool)
+    try {
+      pool.tellAll('learn', ids.map((id) => [id, this.#features.get(id)!]))
+      return await work(pool)
+    } finally {
+      pool.close()
+      this.#pools.delete(pool)
+    }
+  }
+
+  async #read(pool: WorkerPool, file: File): Promise<Reading> {
+    const photo = await pool.run('analyze', file).catch(nullIfUnreadable)
+    if (!photo) return 'unreadable'
+    return this.#features.has(photo.id) ? 'duplicate' : photo
+  }
+
+  async #scanAgainstOthers(pool: WorkerPool, { id, features }: AnalyzedPhoto): Promise<ScannedPair[]> {
+    const pairs = [...this.#features.keys()].map((other) => inFixedOrder({ a: other, b: id }))
+    this.#features.set(id, features)
+    pool.tellAll('learn', [[id, features]])
+    const scanned = (await Promise.all(chunksOf(pairs, PAIRS_PER_SCAN).map((chunk) => pool.run('scan', chunk, 'now')))).flat()
+    this.#scanned.push(...scanned)
+    return scanned
+      .filter(({ agreement }) => agreement.inliers >= EARLY_INLIERS)
+      .toSorted((x, y) => y.agreement.inliers - x.agreement.inliers)
+      .slice(0, EARLY_CANDIDATES)
+  }
+
+  async #compareAll(pool: WorkerPool, pairs: readonly (PhotoPair | ScannedPair)[], onProgress?: (share: number) => void) {
+    const chunks = chunksOf(pairs.filter((pair) => !this.#compared.has(keyOf(pair))), PAIRS_PER_COMPARE)
+    let done = 0
+    await Promise.all(chunks.map(async (chunk) => {
+      for (const compared of await pool.run('compare', chunk, 'now')) this.#compared.set(keyOf(compared), compared)
+      onProgress?.(++done / chunks.length)
+    }))
   }
 
   #promisingPairs(): ScannedPair[] {
-    const indexOf = new Map(this.#learned.map((id, i) => [id, i]))
+    const ids = [...this.#features.keys()].toSorted()
+    const indexOf = new Map(ids.map((id, i) => [id, i]))
     const scanned = this.#scanned.toSorted((x, y) => (keyOf(x) < keyOf(y) ? -1 : 1))
     const edges = scanned.map((pair) => ({ ...pair, a: indexOf.get(pair.a)!, b: indexOf.get(pair.b)! }))
-    return shortlist(this.#learned.length, edges).map((edge) => ({ ...edge, a: this.#learned[edge.a]!, b: this.#learned[edge.b]! }))
+    return shortlist(ids.length, edges).map((edge) => ({ ...edge, a: ids[edge.a]!, b: ids[edge.b]! }))
   }
+}
 
-  async #inChunks<Name extends 'scan' | 'compare'>(name: Name, pairs: readonly (Name extends 'scan' ? PhotoPair : ScannedPair)[], onProgress: (share: number) => void) {
-    const chunks = Array.from({ length: Math.ceil(pairs.length / PAIRS_PER_TASK) }, (_, i) => pairs.slice(i * PAIRS_PER_TASK, (i + 1) * PAIRS_PER_TASK))
-    const results: (Name extends 'scan' ? ScannedPair : ComparedPair)[] = []
-    let done = 0
-    await this.#pool.spread(chunks, async (chunk, lane) => {
-      const output = await this.#pool.run(lane, name, chunk as never)
-      results.push(...(output as typeof results))
-      onProgress(++done / chunks.length)
-    })
-    return results
-  }
+function workersForAlbum(): number {
+  return Math.max(1, Math.min(MAX_WORKERS, navigator.hardwareConcurrency - CORES_LEFT_FOR_SCREEN))
 }
 
 function nullIfUnreadable(error: unknown): null {
@@ -66,10 +115,14 @@ function nullIfUnreadable(error: unknown): null {
   return null
 }
 
+function chunksOf<Item>(items: readonly Item[], size: number): Item[][] {
+  return Array.from({ length: Math.ceil(items.length / size) }, (_, i) => items.slice(i * size, (i + 1) * size))
+}
+
 function inFixedOrder({ a, b }: PhotoPair): PhotoPair {
   return a < b ? { a, b } : { a: b, b: a }
 }
 
 function keyOf({ a, b }: PhotoPair): string {
-  return `${a}|${b}`
+  return pairKey(a, b)
 }

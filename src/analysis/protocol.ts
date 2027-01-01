@@ -24,7 +24,7 @@ export interface ComparedPair extends PhotoPair, Comparison {}
 
 export interface AnalysisTasks {
   analyze: { input: File; output: AnalyzedPhoto }
-  learn: { input: readonly { id: string; features: PhotoFeatures }[]; output: null }
+  learn: { input: readonly (readonly [id: string, features: PhotoFeatures])[]; output: null }
   scan: { input: readonly PhotoPair[]; output: ScannedPair[] }
   compare: { input: readonly (PhotoPair & { agreement?: KeypointAgreement })[]; output: ComparedPair[] }
 }

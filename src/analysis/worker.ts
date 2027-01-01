@@ -4,8 +4,10 @@ import { extractFeatures, type PhotoFeatures } from '../matching/features.ts'
 import { hammingDistance } from '../matching/hash.ts'
 import { lumaFromRgba } from '../matching/plane.ts'
 import { contentIdOf } from './content-id.ts'
+import { decodePhoto } from '../photos/decode-photo.ts'
 import type { AnalysisTasks, AnalyzedPhoto, TaskName, TaskReply, TaskRequest } from './protocol.ts'
 
+const FEATURE_EDGE = 1152
 const SAMPLING_EDGE = 1536
 const THUMBNAIL_EDGE = 560
 const THUMBNAIL_QUALITY = 0.82
@@ -15,7 +17,7 @@ const known = new Map<string, PhotoFeatures>()
 const handlers: { [Name in TaskName]: (input: AnalysisTasks[Name]['input']) => Promise<AnalysisTasks[Name]['output']> | AnalysisTasks[Name]['output'] } = {
   analyze: analyzePhoto,
   learn: (photos) => {
-    for (const { id, features } of photos) known.set(id, features)
+    for (const [id, features] of photos) known.set(id, features)
     return null
   },
   scan: (pairs) =>
@@ -47,18 +49,15 @@ function featuresOf(id: string): PhotoFeatures {
 }
 
 async function analyzePhoto(file: File): Promise<AnalyzedPhoto> {
-  const id = await contentIdOf(file)
-  const bitmap = await createImageBitmap(file)
-  try {
-    const { width, height } = bitmap
-    const sampled = drawScaled(bitmap, SAMPLING_EDGE)
-    const { data } = sampled.getContext('2d')!.getImageData(0, 0, sampled.width, sampled.height)
-    const features = extractFeatures(lumaFromRgba(data, sampled.width, sampled.height), { width, height })
-    const thumbnail = await drawScaled(sampled, THUMBNAIL_EDGE).convertToBlob({ type: 'image/jpeg', quality: THUMBNAIL_QUALITY })
-    return { id, width, height, thumbnail, features }
-  } finally {
-    bitmap.close()
-  }
+  const bytes = await file.arrayBuffer()
+  const id = await contentIdOf(bytes)
+  const { picture, size } = await decodePhoto(file, bytes, FEATURE_EDGE)
+  const sampled = drawScaled(picture, SAMPLING_EDGE)
+  picture.close()
+  const { data } = sampled.getContext('2d')!.getImageData(0, 0, sampled.width, sampled.height)
+  const features = extractFeatures(lumaFromRgba(data, sampled.width, sampled.height), size)
+  const thumbnail = await drawScaled(sampled, THUMBNAIL_EDGE).convertToBlob({ type: 'image/jpeg', quality: THUMBNAIL_QUALITY })
+  return { id, ...size, thumbnail, features }
 }
 
 function drawScaled(source: ImageBitmap | OffscreenCanvas, edge: number): OffscreenCanvas {

@@ -1,75 +1,75 @@
 import type { AnalysisTasks, TaskName, TaskReply, TaskRequest } from './protocol.ts'
 
-interface Waiting {
+interface Job {
+  readonly request: TaskRequest
   readonly resolve: (output: never) => void
   readonly reject: (error: Error) => void
 }
 
-interface Lane {
-  readonly worker: Worker
-  readonly waiting: Map<number, Waiting>
-  stopped: WorkerStoppedError | null
-}
+export type Urgency = 'now' | 'later'
 
 export class WorkerStoppedError extends Error {}
 
 export class WorkerPool {
-  readonly #lanes: Lane[]
+  readonly #workers: readonly Worker[]
+  readonly #idle: Worker[]
+  readonly #running = new Map<number, Job>()
+  readonly #waiting: Record<Urgency, Job[]> = { now: [], later: [] }
+  #stopped: WorkerStoppedError | null = null
   #ticket = 0
 
   constructor(size: number, createWorker: () => Worker) {
-    this.#lanes = Array.from({ length: size }, () => {
-      const lane: Lane = { worker: createWorker(), waiting: new Map(), stopped: null }
-      lane.worker.addEventListener('message', ({ data }: MessageEvent<TaskReply>) => settle(lane, data))
-      lane.worker.addEventListener('error', ({ message }) => stop(lane, message))
-      return lane
-    })
+    this.#workers = Array.from({ length: size }, createWorker)
+    this.#idle = [...this.#workers]
+    for (const worker of this.#workers) {
+      worker.addEventListener('message', ({ data }: MessageEvent<TaskReply>) => this.#settle(worker, data))
+      worker.addEventListener('error', ({ message }) => this.#stop(message))
+    }
   }
 
-  get size() {
-    return this.#lanes.length
-  }
-
-  run<Name extends TaskName>(laneIndex: number, name: Name, input: AnalysisTasks[Name]['input']): Promise<AnalysisTasks[Name]['output']> {
-    const lane = this.#lanes[laneIndex]!
-    const ticket = ++this.#ticket
-    if (lane.stopped) return Promise.reject(lane.stopped)
+  run<Name extends TaskName>(name: Name, input: AnalysisTasks[Name]['input'], urgency: Urgency = 'later'): Promise<AnalysisTasks[Name]['output']> {
+    if (this.#stopped) return Promise.reject(this.#stopped)
     return new Promise((resolve, reject) => {
-      lane.waiting.set(ticket, { resolve, reject })
-      lane.worker.postMessage({ ticket, name, input } as TaskRequest)
+      this.#waiting[urgency].push({ request: { ticket: ++this.#ticket, name, input } as TaskRequest, resolve, reject })
+      this.#assign()
     })
   }
 
-  async runOnAll<Name extends TaskName>(name: Name, input: AnalysisTasks[Name]['input']) {
-    await Promise.all(this.#lanes.map((_, lane) => this.run(lane, name, input)))
-  }
-
-  async spread<Item>(items: readonly Item[], work: (item: Item, lane: number) => Promise<void>) {
-    let next = 0
-    await Promise.all(
-      this.#lanes.map(async (_, lane) => {
-        while (next < items.length) await work(items[next++]!, lane)
-      }),
-    )
+  tellAll<Name extends TaskName>(name: Name, input: AnalysisTasks[Name]['input']) {
+    for (const worker of this.#workers) worker.postMessage({ ticket: ++this.#ticket, name, input } as TaskRequest)
   }
 
   close() {
-    for (const lane of this.#lanes) {
-      lane.worker.terminate()
-      stop(lane, 'closed')
+    this.#stop('closed')
+  }
+
+  #assign() {
+    while (this.#idle.length > 0) {
+      const job = this.#waiting.now.shift() ?? this.#waiting.later.shift()
+      if (!job) return
+      this.#running.set(job.request.ticket, job)
+      this.#idle.pop()!.postMessage(job.request)
     }
   }
-}
 
-function settle({ waiting }: Lane, reply: TaskReply) {
-  const waiter = waiting.get(reply.ticket)
-  waiting.delete(reply.ticket)
-  if ('error' in reply) waiter?.reject(new Error(reply.error))
-  else waiter?.resolve(reply.output as never)
-}
+  #settle(worker: Worker, reply: TaskReply) {
+    const job = this.#running.get(reply.ticket)
+    if (!job) return
+    this.#running.delete(reply.ticket)
+    if ('error' in reply) job.reject(new Error(reply.error))
+    else job.resolve(reply.output as never)
+    this.#idle.push(worker)
+    this.#assign()
+  }
 
-function stop(lane: Lane, message: string) {
-  lane.stopped = new WorkerStoppedError(message)
-  for (const { reject } of lane.waiting.values()) reject(lane.stopped)
-  lane.waiting.clear()
+  #stop(message: string) {
+    if (this.#stopped) return
+    this.#stopped = new WorkerStoppedError(message)
+    this.#idle.length = 0
+    for (const worker of this.#workers) worker.terminate()
+    for (const { reject } of [...this.#running.values(), ...this.#waiting.now, ...this.#waiting.later]) reject(this.#stopped)
+    this.#running.clear()
+    this.#waiting.now.length = 0
+    this.#waiting.later.length = 0
+  }
 }

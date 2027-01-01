@@ -1,4 +1,4 @@
-import type { Progress } from '../app/use-photos.ts'
+import type { Progress } from '../app/photos-state.ts'
 
 export function ProgressLine({ progress }: { readonly progress: Progress }) {
   const share = progress.step === 'reading' ? progress.done / progress.total : progress.share
