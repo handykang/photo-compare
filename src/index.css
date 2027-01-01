@@ -208,11 +208,21 @@
     background-size: 100% 100%;
   }
 
+  .photo-plane > canvas,
   .photo-plane > img {
-    display: block;
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     max-width: none;
+  }
+
+  .photo-plane > img {
+    opacity: 0;
+  }
+
+  .photo-plane[data-full] > img {
+    opacity: 1;
   }
 
   .split-bar {

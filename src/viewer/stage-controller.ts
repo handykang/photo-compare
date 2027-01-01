@@ -1,5 +1,6 @@
 import type { Size } from '../geometry.ts'
 import { areaOfBoth, multiply, wholeOf, type Box, type Matrix } from './alignment.ts'
+import type { ScreenPicture } from './screen-pictures.ts'
 import { fittedView, panBy, shownView, viewMatrix, zoomAt, zoomPercent, zoomTo, type Frame, type Point, type View } from './view.ts'
 
 export type StageLayout = 'side' | 'split'
@@ -12,6 +13,13 @@ export interface StageElements {
   readonly editedImage: HTMLElement
   readonly bar: HTMLElement
 }
+
+export interface FullPhotos {
+  readonly original: boolean
+  readonly edited: boolean
+}
+
+export const NONE_FULL: FullPhotos = { original: false, edited: false }
 
 const BAR_REACH = 22
 const BAR_STEP = 0.02
@@ -44,6 +52,7 @@ interface Glide {
 export class StageController {
   readonly #elements: StageElements
   readonly #onZoom: (percent: number) => void
+  readonly #onFullPhotos: (needed: FullPhotos) => void
   readonly #listeners = new AbortController()
   readonly #resizes: ResizeObserver
   readonly #fingers = new Map<number, Point>()
@@ -60,9 +69,13 @@ export class StageController {
   #grip: BarGrip | null = null
   #frameRequest = 0
   #size: Size = { width: 1, height: 1 }
+  #fullPhotos: FullPhotos = NONE_FULL
+  #originalPicture: ScreenPicture | null = null
+  #editedPicture: ScreenPicture | null = null
 
-  constructor(elements: StageElements, onZoom: (percent: number) => void) {
+  constructor(elements: StageElements, onZoom: (percent: number) => void, onFullPhotos: (needed: FullPhotos) => void) {
     this.#elements = elements
+    this.#onFullPhotos = onFullPhotos
     this.#onZoom = onZoom
     this.#listen()
     this.#resizes = new ResizeObserver(() => this.#measure())
@@ -92,6 +105,18 @@ export class StageController {
     if (isMoving && this.#isPairOnScreen && !prefersStillness()) this.#glideTo(area)
     else this.#area = area
     this.#draw()
+  }
+
+  showPictures(original: ScreenPicture | null, edited: ScreenPicture | null) {
+    this.#originalPicture = original
+    this.#editedPicture = edited
+    hang(this.#elements.originalImage, original)
+    hang(this.#elements.editedImage, edited)
+    this.#draw()
+  }
+
+  get size(): Size {
+    return this.#size
   }
 
   setLayout(layout: StageLayout) {
@@ -277,6 +302,12 @@ export class StageController {
     this.#draw()
   }
 
+  #askFullPhotos(needed: FullPhotos) {
+    if (needed.original === this.#fullPhotos.original && needed.edited === this.#fullPhotos.edited) return
+    this.#fullPhotos = needed
+    this.#onFullPhotos(needed)
+  }
+
   #measure() {
     const { clientWidth, clientHeight } = this.#elements.stage
     this.#size = { width: Math.max(1, clientWidth), height: Math.max(1, clientHeight) }
@@ -329,12 +360,28 @@ export class StageController {
     originalImage.style.transform = toCss(placement)
     editedImage.style.visibility = this.#editedPlacement && !this.#glide ? 'visible' : 'hidden'
     if (this.#editedPlacement) editedImage.style.transform = toCss(multiply(placement, this.#editedPlacement))
+    this.#askFullPhotos({
+      original: needsFullPhoto(placement, this.#originalPicture),
+      edited: this.#editedPlacement !== null && needsFullPhoto(multiply(placement, this.#editedPlacement), this.#editedPicture),
+    })
     const reachableX = Math.max(BAR_REACH, Math.min(width - BAR_REACH, barX))
     bar.style.translate = `${reachableX}px 0`
     bar.style.setProperty('--line-shift', `${barX - reachableX}px`)
     bar.setAttribute('aria-valuenow', String(Math.round(this.#split * 100)))
     this.#onZoom(zoomPercent(this.#shownView(), frame))
   }
+}
+
+function hang(plane: HTMLElement, picture: ScreenPicture | null) {
+  const hung = plane.querySelector('canvas')
+  if (hung === (picture?.canvas ?? null)) return
+  hung?.remove()
+  if (picture) plane.prepend(picture.canvas)
+}
+
+function needsFullPhoto([a, b]: Matrix, picture: ScreenPicture | null): boolean {
+  if (!picture) return false
+  return picture.scale < 1 && Math.hypot(a, b) * window.devicePixelRatio > picture.scale
 }
 
 function isSameBox(a: Box, b: Box): boolean {

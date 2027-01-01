@@ -36,6 +36,10 @@ export function CompareView({ pairs, listedKeys, startKey, layout, onLayout, com
   const stage = useRef<StageController>(null)
   const position = order.indexOf(key)
   const pair = pairs.find((candidate) => candidate.key === key)
+  const neighbours = [position + 1, position - 1].flatMap((i) => {
+    const neighbour = pairs.find((candidate) => candidate.key === order[i])
+    return neighbour ? [neighbour.original, neighbour.edited] : []
+  })
   const step = (offset: number) => setKey(order[position + offset] ?? key)
   const toggleLayout = () => onLayout(layout === 'side' ? 'split' : 'side')
   const holdStage = useCallback((controller: StageController | null) => {
@@ -100,7 +104,7 @@ export function CompareView({ pairs, listedKeys, startKey, layout, onLayout, com
         <IconButton label="원본↔수정본 바꾸기" icon={<ArrowLeftRight className="size-4" />} onClick={() => onSwap(pair)} />
         <LayoutButton layout={layout} onToggle={toggleLayout} />
       </header>
-      <PhotoStage original={pair.original} edited={pair.edited} layout={layout} comparePair={comparePair} onZoom={showZoom} onController={holdStage} />
+      <PhotoStage original={pair.original} edited={pair.edited} neighbours={neighbours} layout={layout} comparePair={comparePair} onZoom={showZoom} onController={holdStage} />
       <footer className="flex flex-col gap-2 px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:flex-row md:items-center md:px-4">
         <ZoomControls percent={percent} stage={stage} />
         <VerdictButtons verdict={pair.verdict} onVerdict={(verdict) => onVerdict(pair, verdict)} />

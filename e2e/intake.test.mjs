@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
-import { addFiles, counts, openDemo, openPair, place, planeMatrix, startApp } from './support/app.mjs'
+import { addFiles, counts, openDemo, openPair, photosLoaded, place, planeMatrix, startApp } from './support/app.mjs'
 import { withOrientation } from './support/synthetic.mjs'
 
 const app = startApp()
@@ -98,7 +98,16 @@ test('사진을 비우거나 다른 쌍으로 넘기면 쓰지 않는 blob 주�
 
   await openPair(page, '데모-01-보정.jpg')
   for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight')
+  await photosLoaded(page)
+  assert.equal(await live(), thumbnails)
+  await page.keyboard.press('1')
+  await photosLoaded(page)
   assert.equal(await live(), thumbnails + 2)
+  await page.keyboard.press('ArrowRight')
+  await photosLoaded(page)
+  assert.equal(await live(), thumbnails)
+  await page.keyboard.press('1')
+  await photosLoaded(page)
   await page.goBack()
   await page.getByRole('dialog').waitFor({ state: 'detached' })
   assert.equal(await live(), thumbnails)

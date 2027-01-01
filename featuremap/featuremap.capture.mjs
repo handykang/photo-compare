@@ -6,7 +6,7 @@ const openDemo = async (page) => {
 const openPair = async (page) => {
   await openDemo(page)
   await page.getByRole('button', { name: '데모-02-보정.jpg 비교 열기' }).click()
-  await page.waitForFunction(() => [...document.querySelectorAll('.photo-plane > img')].every((image) => image.complete && image.naturalWidth > 0))
+  await page.waitForFunction(() => [...document.querySelectorAll('.photo-plane')].every((plane) => plane.querySelector('canvas')?.width > 0 || plane.querySelector('img').naturalWidth > 0))
 }
 
 const requestRedo = async (page) => {
