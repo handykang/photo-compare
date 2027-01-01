@@ -1,11 +1,13 @@
 import type { PhotoFeatures } from '../matching/features.ts'
 import { shortlist } from '../matching/shortlist.ts'
 import { pairKey } from '../pair-key.ts'
+import { canDecodeReduced } from '../photos/decode-photo.ts'
 import type { AnalyzedPhoto, ComparedPair, PhotoPair, ScannedPair } from './protocol.ts'
 import { WorkerPool, WorkerStoppedError } from './worker-pool.ts'
 import AnalysisWorker from './worker.ts?worker&inline'
 
 const MAX_WORKERS = 6
+const MAX_WORKERS_DECODING_WHOLE = 3
 const CORES_LEFT_FOR_SCREEN = 2
 const PAIRS_PER_SCAN = 64
 const PAIRS_PER_COMPARE = 4
@@ -107,7 +109,7 @@ export class Analyzer {
 }
 
 function workersForAlbum(): number {
-  return Math.max(1, Math.min(MAX_WORKERS, navigator.hardwareConcurrency - CORES_LEFT_FOR_SCREEN))
+  return Math.max(1, Math.min(canDecodeReduced() ? MAX_WORKERS : MAX_WORKERS_DECODING_WHOLE, navigator.hardwareConcurrency - CORES_LEFT_FOR_SCREEN))
 }
 
 function nullIfUnreadable(error: unknown): null {

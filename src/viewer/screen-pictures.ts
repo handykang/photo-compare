@@ -1,8 +1,9 @@
 import type { Size } from '../geometry.ts'
-import { decodePhoto } from '../photos/decode-photo.ts'
+import { canDecodeReduced, decodePhoto } from '../photos/decode-photo.ts'
 import type { Photo } from '../photos/photo.ts'
 
 const DECODES_AT_ONCE = 4
+const WHOLE_DECODES_AT_ONCE = 2
 const SPARE_SCALE = 1.3
 
 export interface ScreenPicture {
@@ -38,8 +39,9 @@ export class ScreenPictures {
   }
 
   #decodeNext() {
+    const limit = canDecodeReduced() ? DECODES_AT_ONCE : WHOLE_DECODES_AT_ONCE
     for (const photo of this.#wanted) {
-      if (this.#decoding.size >= DECODES_AT_ONCE) return
+      if (this.#decoding.size >= limit) return
       if (!this.#ready.has(photo.id) && !this.#decoding.has(photo.id)) void this.#decode(photo)
     }
   }

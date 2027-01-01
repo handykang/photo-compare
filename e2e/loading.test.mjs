@@ -206,6 +206,43 @@ const shownColour = async (page) => {
   }, [...screen])
 }
 
+test('사진을 줄여 풀지 못하는 브라우저에서는 한꺼번에 펼치는 수를 줄이고 같은 결과를 보여 준다', async () => {
+  const { page, context, finish } = await app.open()
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, 'hardwareConcurrency', { value: 8 })
+    delete window.ImageDecoder
+    window.workerCount = 0
+    const NativeWorker = window.Worker
+    window.Worker = class extends NativeWorker {
+      constructor(...input) {
+        super(...input)
+        window.workerCount++
+      }
+    }
+    const decode = window.createImageBitmap
+    let decoding = 0
+    window.mostDecoding = 0
+    window.createImageBitmap = async (...input) => {
+      window.mostDecoding = Math.max(window.mostDecoding, ++decoding)
+      return decode(...input).finally(() => decoding--)
+    }
+  })
+  await page.reload()
+  await addFiles(page, await drawAlbum())
+  const workers = await page.evaluate(() => window.workerCount)
+  await openPair(page, '2-장면-보정.jpg')
+  await page.waitForTimeout(500)
+
+  const { width } = await shownPicture(page, 'original')
+  const mostDecoding = await page.evaluate(() => window.mostDecoding)
+
+  assert.deepEqual(await counts(page), [4, 0, 0])
+  assert.equal(workers, 3)
+  assert.equal(mostDecoding, 2)
+  assert.equal(width, 1500)
+  await finish()
+})
+
 test('맞춤에서 보는 색이 원본을 펼친 100%의 색과 같다', async () => {
   const { page, finish } = await app.open()
   const files = await app.draw(async ({ createAlbum }, pairs) => Promise.all((await createAlbum(pairs)).map(async ({ name, blob }) => {

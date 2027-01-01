@@ -34,7 +34,7 @@ async function decodeReduced(bytes: ArrayBuffer, enoughEdge: number): Promise<De
   }
 }
 
-function canDecodeReduced(): boolean {
+export function canDecodeReduced(): boolean {
   return 'ImageDecoder' in globalThis && 'rotation' in VideoFrame.prototype
 }
 
